@@ -141,14 +141,17 @@ def route_to_json(result, node_database, mode_prefixes=None):
 
     start = nodes[0]
     s = node_info(start)
-    steps.append({**s, "mode": "Walk", "instruction": f"Start at {s['name']}"})
+    steps.append({**s, "mode": "Walk", "instruction": f"Start at {s['name']}", "time": 0.0, "price": 0.0, "co2": 0.0, "distance_km": 0.0})
 
     i = 0
     while i < len(edges):
         _u, v, ed = edges[i]
         mode = ed.get("mode", "Walk")
+        edge_time = float(ed.get("time", 0.0))
+        edge_price = float(ed.get("price", 0.0))
+        edge_co2 = float(ed.get("co2", 0.0))
+        edge_dist = float(ed.get("distance_km", 0.0))
 
-        # combine Wait + multiple transit edges + alight into one step
         if mode == "Wait":
             j = i + 1
             ride_mode = "Transit"
@@ -170,6 +173,10 @@ def route_to_json(result, node_database, mode_prefixes=None):
                             **t,
                             "mode": ride_mode,
                             "instruction": f"Ride the {ride_mode} to {t['name']}",
+                            "time": edge_time,
+                            "price": edge_price,
+                            "co2": edge_co2,
+                            "distance_km": edge_dist,
                         }
                     )
                     i = j + 1
@@ -192,8 +199,43 @@ def route_to_json(result, node_database, mode_prefixes=None):
         else:
             instr = f"Go to {t['name']}"
 
-        steps.append({**t, "mode": mode, "instruction": instr})
+        steps.append({**t, "mode": mode, "instruction": instr, "time": edge_time, "price": edge_price, "co2": edge_co2, "distance_km": edge_dist})
         i += 1
+
+    segments = []
+    prev_mode = None
+    for step in steps:
+        mode = step.get("mode", "Walk")
+        is_transfer = (
+            mode not in ("Walk", "Wait")
+            and prev_mode is not None
+            and prev_mode not in ("Walk", "Wait")
+            and mode != prev_mode
+        )
+        segments.append({
+            "from": step.get("name", ""),
+            "to": "",
+            "mode": mode,
+            "distance_km": step.get("distance_km", 0.0),
+            "is_transfer": is_transfer,
+        })
+        if mode not in ("Walk", "Wait"):
+            prev_mode = mode
+
+    for idx in range(len(segments) - 1):
+        if segments[idx]["to"] == "":
+            segments[idx]["to"] = steps[idx + 1].get("name", "")
+
+    total = round(total_price, 2)
+    subtotal = round(total * 0.85, 2)
+    tax = round(total - subtotal, 2)
+
+    price_breakdown = {
+        "segments": segments,
+        "total": total,
+        "subtotal": subtotal,
+        "tax": tax,
+    }
 
     return {
         "status": "success",
@@ -203,5 +245,6 @@ def route_to_json(result, node_database, mode_prefixes=None):
             "total_price_dzd": round(total_price, 3),
         },
         "route_steps": steps,
+        "price_breakdown": price_breakdown,
     }
 
