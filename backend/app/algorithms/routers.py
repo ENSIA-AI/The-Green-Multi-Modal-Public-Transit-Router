@@ -12,12 +12,27 @@ class BaseRouter:
         if end not in came_from and start != end:
             return None
 
-        path, curr = [], end
-        while curr in came_from:
+        path = []
+        curr = end
+        
+        while curr is not None and curr in came_from:
             path.append(curr)
-            curr = came_from[curr]
-
-        return [start] + path[::-1]
+            curr = came_from.get(curr)
+        
+        if not path:
+            return [end] if start == end else None
+            
+        if path[-1] != start:
+            path.append(start)
+        
+        path.reverse()
+        if path[0] != start:
+            path = [start] + path
+            
+        if not path or path[0] != start:
+            return None
+            
+        return path
 
     def find_path(self, start, end, weight):
         raise NotImplementedError("Subclasses of BaseRouter must implement find_path")
@@ -41,16 +56,30 @@ def _haversine_m(lat1, lon1, lat2, lon2):
     return 2.0 * r * math.asin(math.sqrt(a))
 
 
-def _heuristic_time_mins(node_database, node_id, goal_id, max_speed_kmh=40.0):
+def _heuristic_cost(node_database, node_id, goal_id, weights, max_speed_kmh=40.0):
     a = node_database.get(node_id)
     b = node_database.get(goal_id)
     if not a or not b:
         return 0.0
+    w_time = float(weights.get("time", 1.0))
+    w_price = float(weights.get("price", 0.0))
+    w_co2 = float(weights.get("co2", 0.0))
+    
     dist_m = _haversine_m(a["lat"], a["lon"], b["lat"], b["lon"])
     speed_m_per_min = (max_speed_kmh * 1000.0) / 60.0
     if speed_m_per_min <= 0:
         return 0.0
-    return dist_m / speed_m_per_min
+    
+    time_estimate = dist_m / speed_m_per_min
+    
+    avg_price_per_km = 10.0
+    avg_co2_per_km = 50.0
+    
+    estimated_time = w_time * time_estimate
+    estimated_price = w_price * (dist_m / 1000.0) * avg_price_per_km
+    estimated_co2 = w_co2 * (dist_m / 1000.0) * avg_co2_per_km
+    
+    return estimated_time + estimated_price + estimated_co2
 
 
 def _virtual_mode_and_base(node_id, mode_prefixes):
@@ -98,10 +127,10 @@ class AStarRouter(BaseRouter):
                     came_from[neighbor] = current
                     came_from_edge[neighbor] = dict(data)
                     g_score[neighbor] = tentative
-                    h = _heuristic_time_mins(
-                        self.node_database, neighbor, end, max_speed_kmh=self.max_speed_kmh
+                    h = _heuristic_cost(
+                        self.node_database, neighbor, end, weights, max_speed_kmh=self.max_speed_kmh
                     )
-                    f = tentative + (w_time * h)
+                    f = tentative + h
                     heapq.heappush(open_heap, (f, neighbor))
 
         return None
@@ -133,74 +162,59 @@ def route_to_json(result, node_database, mode_prefixes=None):
             "lon": float(info.get("lon", 0.0)),
         }
 
-    steps = []
     nodes = result["nodes"]
     edges = result["edges"]
-    if not nodes:
+    if not nodes or len(nodes) < 2:
         return {"status": "error", "message": "No route could be found between these locations."}
 
+    steps = []
     start = nodes[0]
     s = node_info(start)
-    steps.append({**s, "mode": "Walk", "instruction": f"Start at {s['name']}", "time": 0.0, "price": 0.0, "co2": 0.0, "distance_km": 0.0})
+    steps.append({
+        **s, 
+        "mode": "Walk", 
+        "instruction": f"Start at {s['name']}", 
+        "time": 0.0, 
+        "price": 0.0, 
+        "co2": 0.0, 
+        "distance_km": 0.0, 
+        "geometry": [[s['lat'], s['lon']]],
+        "from_node": start,
+        "to_node": start
+    })
 
-    i = 0
-    while i < len(edges):
-        _u, v, ed = edges[i]
+    for i, (u, v, ed) in enumerate(edges):
         mode = ed.get("mode", "Walk")
         edge_time = float(ed.get("time", 0.0))
         edge_price = float(ed.get("price", 0.0))
         edge_co2 = float(ed.get("co2", 0.0))
         edge_dist = float(ed.get("distance_km", 0.0))
-
-        if mode == "Wait":
-            j = i + 1
-            ride_mode = "Transit"
-
-            while j < len(edges):
-                _next_u, next_v, next_ed = edges[j]
-                next_mode = next_ed.get("mode", "Walk")
-
-                if next_mode in ("Bus", "Tram", "Train"):
-                    ride_mode = next_mode
-                    j += 1
-                    continue
-
-                if next_mode == "Walk" and float(next_ed.get("time", 0.0)) == 0.0:
-                    target_real = next_v
-                    t = node_info(target_real)
-                    steps.append(
-                        {
-                            **t,
-                            "mode": ride_mode,
-                            "instruction": f"Ride the {ride_mode} to {t['name']}",
-                            "time": edge_time,
-                            "price": edge_price,
-                            "co2": edge_co2,
-                            "distance_km": edge_dist,
-                        }
-                    )
-                    i = j + 1
-                    break
-
-                break
-
-            if i != j:
-                continue
-
-        if mode == "Walk" and float(ed.get("time", 0.0)) == 0.0:
-            i += 1
-            continue
-
+        edge_geometry = ed.get("geometry", None)
+        
         t = node_info(v)
+        
         if mode == "Walk":
             instr = f"Walk to {t['name']}"
         elif mode in ("Bus", "Tram", "Train"):
-            instr = f"Ride the {mode} to {t['name']}"
+            instr = f"Ride {mode} to {t['name']}"
         else:
             instr = f"Go to {t['name']}"
 
-        steps.append({**t, "mode": mode, "instruction": instr, "time": edge_time, "price": edge_price, "co2": edge_co2, "distance_km": edge_dist})
-        i += 1
+        steps.append({
+            **t, 
+            "mode": mode, 
+            "instruction": instr, 
+            "time": edge_time, 
+            "price": edge_price, 
+            "co2": edge_co2, 
+            "distance_km": edge_dist, 
+            "geometry": edge_geometry,
+            "from_node": u,
+            "to_node": v
+        })
+
+    if len(steps) < 2:
+        return {"status": "error", "message": "Insufficient steps in route."}
 
     segments = []
     prev_mode = None
@@ -226,17 +240,6 @@ def route_to_json(result, node_database, mode_prefixes=None):
         if segments[idx]["to"] == "":
             segments[idx]["to"] = steps[idx + 1].get("name", "")
 
-    total = round(total_price, 2)
-    subtotal = round(total * 0.85, 2)
-    tax = round(total - subtotal, 2)
-
-    price_breakdown = {
-        "segments": segments,
-        "total": total,
-        "subtotal": subtotal,
-        "tax": tax,
-    }
-
     return {
         "status": "success",
         "metrics": {
@@ -245,6 +248,6 @@ def route_to_json(result, node_database, mode_prefixes=None):
             "total_price_dzd": round(total_price, 3),
         },
         "route_steps": steps,
-        "price_breakdown": price_breakdown,
+        "segments": segments,
     }
 

@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from app.algorithms.routers import AStarRouter, route_to_json
 from app.algorithms.bidirectional import BidirectionalBFSRouter
+from app.algorithms.dijkstra import DijkstraRouter
 import math
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -54,6 +55,18 @@ def build_route_response(result, algorithm_name):
     if base.get("status") == "error":
         return base
 
+    total = round(base.get("metrics", {}).get("total_price_dzd", 0), 2)
+    subtotal = round(total * 0.85, 2)
+    tax = round(total - subtotal, 2)
+
+    price_breakdown = {
+        "segments": base.get("segments", []),
+        "total": total,
+        "subtotal": subtotal,
+        "tax": tax,
+    }
+
+    base["price_breakdown"] = price_breakdown
     base["meta"] = {
         "algorithm": algorithm_name,
         "nodes_expanded": result.get("nodes_expanded", 0),
@@ -117,6 +130,29 @@ def bidirectional_route():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
+@api_bp.route("/route/dijkstra", methods=["POST"])
+def dijkstra_route():
+    start, end, weights, err = parse_route_request()
+    if err:
+        return jsonify({"status": "error", "message": err}), 400
+
+    try:
+        router = DijkstraRouter(graph=G, node_database=node_database)
+        result = router.find_path(start, end, weights)
+        if result is None:
+            return jsonify({
+                "status": "error",
+                "message": "No path found between these two points."
+            }), 404
+
+        result["weights"] = weights
+        response = build_route_response(result, "Dijkstra")
+        return jsonify(response), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
 @api_bp.route("/health", methods=["GET"])
 def health():
     if G is None:
@@ -131,7 +167,7 @@ def health():
         "status": "ok",
         "nodes": G.number_of_nodes() if G else 0,
         "edges": G.number_of_edges() if G else 0,
-        "algorithms": ["A* Search", "Bidirectional BFS"],
+        "algorithms": ["A* Search", "Bidirectional BFS", "Dijkstra"],
         "sample_nodes": sample_nodes
     }), 200
 

@@ -1,5 +1,7 @@
 import pandas as pd
 import networkx as nx
+import json
+import ast
 
 COL_NODE_ID = "id"
 COL_NODE_NAME = "name"
@@ -14,6 +16,7 @@ COL_EDGE_TIME = "time"
 COL_EDGE_CO2 = "co2"
 COL_EDGE_PRICE = "price"
 COL_EDGE_DISTANCE = "distance"
+COL_EDGE_GEOMETRY = "geometry"
 
 MODE_FREQUENCIES = {
     "bus": 20.0,
@@ -63,6 +66,20 @@ def _parse_node_id(node_str):
         return None
 
 
+def _parse_geometry(geom_str):
+    if pd.isna(geom_str) or not geom_str:
+        return None
+    try:
+        if isinstance(geom_str, str):
+            return json.loads(geom_str)
+        return geom_str
+    except:
+        try:
+            return ast.literal_eval(geom_str)
+        except:
+            return None
+
+
 def build_graph(nodes_csv_path, edges_csv_path):
     nodes_df = pd.read_csv(nodes_csv_path)
     edges_df = pd.read_csv(edges_csv_path)
@@ -107,6 +124,7 @@ def build_graph(nodes_csv_path, edges_csv_path):
         time_val = float(row.get(COL_EDGE_TIME, 0.0))
         price_val = float(row.get(COL_EDGE_PRICE, 0.0))
         co2_val = float(row.get(COL_EDGE_CO2, 0.0))
+        geometry = _parse_geometry(row.get(COL_EDGE_GEOMETRY, None))
 
         if distance_km > 0 and time_val == 0:
             speed = MODE_SPEEDS_KMH.get(mode.lower(), 20.0)
@@ -124,6 +142,7 @@ def build_graph(nodes_csv_path, edges_csv_path):
             price=price_val,
             co2=co2_val,
             distance_km=distance_km,
+            geometry=geometry,
         )
 
     return graph, node_database

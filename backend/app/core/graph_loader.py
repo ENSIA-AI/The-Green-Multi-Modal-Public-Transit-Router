@@ -1,5 +1,6 @@
 import pandas as pd
 import networkx as nx
+import json
 from app.core.config import (
     MODE_SPEEDS_KMH,
     CO2_KG_PER_KM,
@@ -18,6 +19,7 @@ COL_EDGE_TIME = "time"
 COL_EDGE_CO2 = "co2"
 COL_EDGE_PRICE = "price"
 COL_EDGE_DISTANCE = "distance"
+COL_EDGE_GEOMETRY = "geometry"
 
 
 def _parse_node_id(node_str):
@@ -26,8 +28,19 @@ def _parse_node_id(node_str):
     s = str(node_str).strip()
     if s.startswith("N"):
         return int(s[1:])
+    if s.startswith("I"):
+        return 1000 + int(s[1:])
     try:
         return int(s)
+    except:
+        return None
+
+
+def _parse_geometry(geom_str):
+    if pd.isna(geom_str):
+        return None
+    try:
+        return json.loads(geom_str)
     except:
         return None
 
@@ -49,13 +62,21 @@ def load_graph(nodes_csv_path, edges_csv_path):
     for _, row in nodes_df.iterrows():
         node_id = _parse_node_id(row[COL_NODE_ID])
         if node_id is None:
+            print(f"Warning: Could not parse node ID: {row[COL_NODE_ID]}")
+            continue
+        if node_id in node_database:
+            print(f"Warning: Duplicate node ID {node_id} from {row[COL_NODE_ID]}")
             continue
         node_type = str(row.get(COL_NODE_TYPE, "")).lower().strip()
         mode = type_to_mode.get(node_type, "Walk")
+        node_name = str(row.get(COL_NODE_NAME, f"Node {node_id}"))
+        node_lat = float(row.get(COL_NODE_LAT, 0.0))
+        node_lon = float(row.get(COL_NODE_LON, 0.0))
+        
         node_database[node_id] = {
-            "name": str(row.get(COL_NODE_NAME, f"Node {node_id}")),
-            "lat": float(row.get(COL_NODE_LAT, 0.0)),
-            "lon": float(row.get(COL_NODE_LON, 0.0)),
+            "name": node_name,
+            "lat": node_lat,
+            "lon": node_lon,
             "mode": mode,
             "stop_id": str(node_id),
         }
@@ -76,6 +97,7 @@ def load_graph(nodes_csv_path, edges_csv_path):
         time_val = float(row.get(COL_EDGE_TIME, 0.0))
         price_val = float(row.get(COL_EDGE_PRICE, 0.0))
         co2_val = float(row.get(COL_EDGE_CO2, 0.0))
+        geometry = _parse_geometry(row.get(COL_EDGE_GEOMETRY, None))
 
         if distance_km > 0 and time_val == 0:
             speed = MODE_SPEEDS_KMH.get(mode.lower(), 20.0)
@@ -93,6 +115,7 @@ def load_graph(nodes_csv_path, edges_csv_path):
             price=price_val,
             co2=co2_val,
             distance_km=distance_km,
+            geometry=geometry,
         )
 
     return graph, node_database
