@@ -7,10 +7,21 @@ import { SearchPanel } from "../../components/Controls/SearchPanel";
 import "leaflet/dist/leaflet.css";
 
 const MODE_COLORS = {
-  Walk: "#94A3B8",
-  Bus: "#F59E0B",
-  Tram: "#10B981",
-  Train: "#3B82F6",
+  walk: "#6B7280",     // Gray - Walking
+  bus: "#F97316",      // Orange - Bus
+  metro: "#1E3A8A",    // Dark Blue - Metro
+  train: "#1E3A8A",   // Dark Blue - Metro Train
+  tram: "#1E3A8A",    // Dark Blue - Tram
+  Walk: "#6B7280",
+  Bus: "#F97316",
+  Metro: "#1E3A8A",
+  Train: "#1E3A8A",
+  Tram: "#1E3A8A",
+};
+
+const getModeColor = (mode) => {
+  if (!mode) return "#6B7280";
+  return MODE_COLORS[mode] || MODE_COLORS[mode.toLowerCase()] || "#6B7280";
 };
 
 const ALGORITHM_COLORS = {

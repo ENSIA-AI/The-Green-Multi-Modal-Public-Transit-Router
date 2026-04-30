@@ -5,7 +5,7 @@ import { Icon } from "leaflet";
 import { useRouteContext } from "../context/RouteContext";
 import { useRoute } from "../hooks/useRoute";
 import { fetchNodes } from "../api/routingApi";
-import RoutePolylines, { MODE_COLORS } from "../components/Map/RouteLayer";
+import RoutePolylines, { MODE_COLORS, getModeColor } from "../components/Map/RouteLayer";
 import { WeightSliders } from "../components/Controls/WeightSliders";
 import "leaflet/dist/leaflet.css";
 
@@ -225,6 +225,27 @@ const RoutePage = () => {
                       <div className="text-xs text-slate-400">g CO₂</div>
                     </div>
                   </div>
+                  
+                  {getMetrics().mode_distances && Object.keys(getMetrics().mode_distances).length > 0 && (
+                    <div className="p-3 sm:p-4 rounded-xl bg-slate-800/50 border border-slate-700">
+                      <div className="text-sm font-medium text-slate-400 mb-2">Distance by Mode</div>
+                      <div className="flex flex-wrap gap-2">
+                        {Object.entries(getMetrics().mode_distances).map(([mode, dist]) => (
+                          <div 
+                            key={mode} 
+                            className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-700/50"
+                          >
+                            <div 
+                              className="w-2 h-2 rounded-full" 
+                              style={{ backgroundColor: getModeColor(mode) }}
+                            />
+                            <span className="text-xs text-slate-300 capitalize">{mode}</span>
+                            <span className="text-xs font-medium text-white">{dist.toFixed(1)}km</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-3 sm:p-4 rounded-xl bg-slate-800/50 border border-slate-700">

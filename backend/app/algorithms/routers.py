@@ -92,10 +92,11 @@ def _virtual_mode_and_base(node_id, mode_prefixes):
 
 
 class AStarRouter(BaseRouter):
-    def __init__(self, graph, node_database, mode_prefixes=None, max_speed_kmh=40.0):
+    def __init__(self, graph, node_database, mode_prefixes=None, max_speed_kmh=40.0, max_walk_dist_m=1000):
         super().__init__(graph, node_database=node_database)
         self.mode_prefixes = mode_prefixes or {"Bus": 100000, "Tram": 200000, "Train": 300000}
         self.max_speed_kmh = float(max_speed_kmh)
+        self.max_walk_dist_m = float(max_walk_dist_m)
 
     def find_path(self, start, end, weights):
         w_time = float(weights.get("time", 1.0))
@@ -110,8 +111,16 @@ class AStarRouter(BaseRouter):
         g_score = defaultdict(lambda: float("inf"))
         g_score[start] = 0.0
 
+        closed_set = set()
+
         while open_heap:
             _, current = heapq.heappop(open_heap)
+            
+            if current in closed_set:
+                continue
+                
+            closed_set.add(current)
+            
             if current == end:
                 nodes_path = self._reconstruct_path(came_from, start, end)
                 if not nodes_path:
@@ -122,6 +131,15 @@ class AStarRouter(BaseRouter):
                 return {"nodes": nodes_path, "edges": edges_path}
 
             for _, neighbor, _key, data in self.graph.out_edges(current, keys=True, data=True):
+                mode = data.get("mode", "").lower()
+                if mode == "walk":
+                    walk_dist = float(data.get("distance_km", 0.0) * 1000)
+                    if walk_dist > self.max_walk_dist_m:
+                        continue
+                
+                if neighbor in closed_set:
+                    continue
+                
                 tentative = g_score[current] + _edge_cost(data, w_time, w_price, w_co2)
                 if tentative < g_score[neighbor]:
                     came_from[neighbor] = current
@@ -148,10 +166,22 @@ def route_to_json(result, node_database, mode_prefixes=None):
     total_time = 0.0
     total_co2 = 0.0
     total_price = 0.0
+    mode_distances = {}
     for _u, _v, ed in result["edges"]:
         total_time += float(ed.get("time", 0.0))
         total_co2 += float(ed.get("co2", 0.0))
         total_price += float(ed.get("price", 0.0))
+        
+        m = str(ed.get("mode", "walk")).lower()
+        if m in ("train", "tram"):
+            m = "metro"
+        
+        dist = float(ed.get("distance_km", 0.0))
+        if m not in mode_distances:
+            mode_distances[m] = 0.0
+        mode_distances[m] += dist
+
+    total_distance_km = sum(mode_distances.values())
 
     def node_info(nid):
         info = node_database.get(nid) or {}
@@ -246,7 +276,9 @@ def route_to_json(result, node_database, mode_prefixes=None):
             "total_time_mins": round(total_time, 3),
             "total_co2_grams": round(total_co2, 3),
             "total_price_dzd": round(total_price, 3),
+            "total_distance_km": round(total_distance_km, 3),
         },
+        "mode_distances": {k: round(v, 3) for k, v in mode_distances.items()},
         "route_steps": steps,
         "segments": segments,
     }
