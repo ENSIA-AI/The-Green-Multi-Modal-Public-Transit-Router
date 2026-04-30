@@ -1,7 +1,7 @@
 import heapq
 import math
 from collections import defaultdict
-
+import itertools
 
 class BaseRouter:
     def __init__(self, graph, node_database=None):
@@ -103,7 +103,8 @@ class AStarRouter(BaseRouter):
         w_co2 = float(weights.get("co2", 0.0))
 
         open_heap = []
-        heapq.heappush(open_heap, (0.0, start))
+        tiebreaker = itertools.count()
+        heapq.heappush(open_heap, (0.0, next(tiebreaker), start))
 
         came_from = {}
         came_from_edge = {}
@@ -111,7 +112,7 @@ class AStarRouter(BaseRouter):
         g_score[start] = 0.0
 
         while open_heap:
-            _, current = heapq.heappop(open_heap)
+            _, _, current = heapq.heappop(open_heap)
             if current == end:
                 nodes_path = self._reconstruct_path(came_from, start, end)
                 if not nodes_path:
@@ -131,7 +132,7 @@ class AStarRouter(BaseRouter):
                         self.node_database, neighbor, end, weights, max_speed_kmh=self.max_speed_kmh
                     )
                     f = tentative + h
-                    heapq.heappush(open_heap, (f, neighbor))
+                    heapq.heappush(open_heap, (f, next(tiebreaker), neighbor))
 
         return None
 
