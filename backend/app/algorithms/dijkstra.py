@@ -1,6 +1,6 @@
 import heapq
 from collections import defaultdict
-from .routers import BaseRouter, _edge_cost
+from .routers import BaseRouter, _edge_cost, _normalize_weights
 
 
 class DijkstraRouter(BaseRouter):
@@ -22,9 +22,7 @@ class DijkstraRouter(BaseRouter):
                 "algorithm": "Dijkstra"
             }
 
-        w_time = float(weights.get("time", 1.0))
-        w_price = float(weights.get("price", 0.0))
-        w_co2 = float(weights.get("co2", 0.0))
+        w_time, w_price, w_co2 = _normalize_weights(weights)
 
         open_heap = [(0.0, start)]
         heapq.heapify(open_heap)
@@ -59,7 +57,9 @@ class DijkstraRouter(BaseRouter):
                 }
 
             for _, neighbor, _key, data in self.graph.out_edges(current, keys=True, data=True):
-                tentative = dist[current] + _edge_cost(data, w_time, w_price, w_co2)
+                tentative = dist[current] + _edge_cost(
+                    data, w_time, w_price, w_co2, scales=self.cost_scales
+                )
                 if tentative < dist[neighbor]:
                     came_from[neighbor] = current
                     came_from_edge[neighbor] = dict(data)

@@ -1,7 +1,12 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEPS_DIR = os.path.join(BASE_DIR, ".deps")
+
+sys.path.insert(0, BASE_DIR)
+if os.path.isdir(DEPS_DIR):
+    sys.path.insert(0, DEPS_DIR)
 
 from app.main import app
 

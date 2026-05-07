@@ -3,7 +3,7 @@ import networkx as nx
 import json
 from app.core.config import (
     MODE_SPEEDS_KMH,
-    CO2_KG_PER_KM,
+    CO2_GRAMS_PER_KM,
 )
 
 COL_NODE_ID = "id"
@@ -104,7 +104,7 @@ def load_graph(nodes_csv_path, edges_csv_path):
             time_val = (distance_km / speed) * 60.0
 
         if distance_km > 0 and co2_val == 0:
-            co2_per_km = CO2_KG_PER_KM.get(mode.lower(), 0.089)
+            co2_per_km = CO2_GRAMS_PER_KM.get(mode.lower(), 89.0)
             co2_val = distance_km * co2_per_km
 
         graph.add_edge(

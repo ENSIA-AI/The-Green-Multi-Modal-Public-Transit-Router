@@ -50,11 +50,35 @@ const RoutePolylines = ({ route, algorithmColor, showAlgorithmBadge = false }) =
 
   const positions = route.map((step) => [step.lat, step.lon]);
 
+  const toLatLngPairs = (geom) => {
+    if (!geom || !Array.isArray(geom) || geom.length === 0) return null;
+    const pts = geom
+      .map((coord) => (Array.isArray(coord) && coord.length >= 2 ? [coord[0], coord[1]] : null))
+      .filter(Boolean);
+    return pts.length ? pts : null;
+  };
+
+  const samePoint = (a, b) => {
+    if (!a || !b) return false;
+    const eps = 1e-10;
+    return Math.abs(a[0] - b[0]) < eps && Math.abs(a[1] - b[1]) < eps;
+  };
+
   const getSegmentPositions = (step, nextStep) => {
-    if (step.geometry && Array.isArray(step.geometry) && step.geometry.length > 0) {
-      return step.geometry.map(coord => [coord[0], coord[1]]);
+    // Backend stores the edge geometry on the *destination* step (nextStep).
+    const edgeGeom = toLatLngPairs(nextStep.geometry) || toLatLngPairs(step.geometry);
+    const currLL = step.lat && step.lon ? [step.lat, step.lon] : null;
+    const nextLL = nextStep.lat && nextStep.lon ? [nextStep.lat, nextStep.lon] : null;
+
+    if (edgeGeom && edgeGeom.length >= 2) {
+      const seg = [...edgeGeom];
+      if (currLL && !samePoint(seg[0], currLL)) seg.unshift(currLL);
+      if (nextLL && !samePoint(seg[seg.length - 1], nextLL)) seg.push(nextLL);
+      return seg;
     }
-    return [[step.lat, step.lon], [nextStep.lat, nextStep.lon]];
+
+    if (currLL && nextLL) return [currLL, nextLL];
+    return [];
   };
 
   const segments = [];

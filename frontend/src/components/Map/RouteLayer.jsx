@@ -42,6 +42,24 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
   const allPositions = [];
   const segments = [];
 
+  const toLatLngPairs = (geom) => {
+    if (!geom || !Array.isArray(geom) || geom.length === 0) return null;
+    const pts = geom
+      .map((coord) => {
+        if (Array.isArray(coord) && coord.length >= 2) return [coord[0], coord[1]];
+        if (coord && typeof coord === "object" && "lat" in coord && "lon" in coord) return [coord.lat, coord.lon];
+        return null;
+      })
+      .filter(Boolean);
+    return pts.length ? pts : null;
+  };
+
+  const samePoint = (a, b) => {
+    if (!a || !b) return false;
+    const eps = 1e-10;
+    return Math.abs(a[0] - b[0]) < eps && Math.abs(a[1] - b[1]) < eps;
+  };
+
   for (let i = 0; i < route.length - 1; i++) {
     const currentStep = route[i];
     const nextStep = route[i + 1];
@@ -49,23 +67,18 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
     const modeColor = MODE_COLORS[mode] || "#94A3B8";
 
     let segmentPositions = [];
-    
-    if (currentStep.geometry && Array.isArray(currentStep.geometry) && currentStep.geometry.length > 0) {
-      segmentPositions = currentStep.geometry.map(coord => {
-        if (Array.isArray(coord)) {
-          return [coord[0], coord[1]];
-        }
-        return [coord.lat, coord.lon];
-      });
-      
-      if (nextStep.lat && nextStep.lon) {
-        segmentPositions.push([nextStep.lat, nextStep.lon]);
-      }
-    } else if (currentStep.lat && currentStep.lon && nextStep.lat && nextStep.lon) {
-      segmentPositions = [
-        [currentStep.lat, currentStep.lon],
-        [nextStep.lat, nextStep.lon]
-      ];
+
+    // Backend stores the edge geometry on the *destination* step (nextStep).
+    const edgeGeom = toLatLngPairs(nextStep.geometry) || toLatLngPairs(currentStep.geometry);
+    const currLL = currentStep.lat && currentStep.lon ? [currentStep.lat, currentStep.lon] : null;
+    const nextLL = nextStep.lat && nextStep.lon ? [nextStep.lat, nextStep.lon] : null;
+
+    if (edgeGeom && edgeGeom.length >= 2) {
+      segmentPositions = [...edgeGeom];
+      if (currLL && !samePoint(segmentPositions[0], currLL)) segmentPositions.unshift(currLL);
+      if (nextLL && !samePoint(segmentPositions[segmentPositions.length - 1], nextLL)) segmentPositions.push(nextLL);
+    } else if (currLL && nextLL) {
+      segmentPositions = [currLL, nextLL];
     }
 
     if (segmentPositions.length >= 2) {

@@ -92,60 +92,126 @@ N100,Gare Ferroviaire Univ,bus,36.691105,2.8685129
 N103,Cité Aslan Atlas,bus,36.6765207,2.8419289
 N104,Sidi Bennour,bus,36.6504724,2.8657976
 N108,Plateau Ain Benian,bus,36.7098495,2.9263708
-I57,Bachdjarah (Metro) / Bachdjarah (Bus),intersection,36.723779,3.115004
-I58,El Harrach Centre / El Harrach Bus,intersection,36.716273,3.139379
-I59,Hai El Badr (Metro) / Hai El Badr (Bus),intersection,36.724534,3.101334
-I60,Ain Naadja Metro / Ain Naadja Bus,intersection,36.705814,3.078515
-I61,Aissat Idir (Metro) / Place Aissat Idir (Bus),intersection,36.755052,3.060383
-I62,Dergana / Borj El Bahri,intersection,36.778694,3.246918
-I63,1er Mai (Metro) / Place Aissat Idir (Bus),intersection,36.758629,3.057374
-I64,Les Fusilles / El Annasser,intersection,36.743572,3.084323
-I65,1er Mai (Metro) / Aissat Idir (Metro),intersection,36.758641,3.06083
-I66,Khelifa Boukhalfa / Place Audin,intersection,36.767508,3.051917
-I67,Reghaia / El Kerrouch,intersection,36.739485,3.332346
-I68,Place Audin / Station 2 Mai,intersection,36.767259,3.053607
-I69,Place Audin / Grande Poste Bus,intersection,36.770118,3.055158
-I70,1er Mai (Metro) / Place 1er Mai (Bus),intersection,36.761695,3.055882
-I71,Place 1er Mai (Bus) / Sidi Mhamed,intersection,36.758805,3.04769
-I72,Place 1er Mai (Bus) / Station 2 Mai,intersection,36.763607,3.051971
-I73,Dergana / Alger Plage,intersection,36.779052,3.241724
-I74,Hamma / Jardin d Essais,intersection,36.750352,3.069779
-I75,Tafourah Grande Poste / Place Audin,intersection,36.770207,3.055605
-I76,El Harrach Gare / El Harrach Bus,intersection,36.714195,3.131125
-I77,Cité Abziou 1 / Cité Abziou 2 Douera,intersection,36.689105,2.942003
-I78,Ain El Malha / Djenane Sfari Birkhadem,intersection,36.685254,3.059873
-I79,Place 1er Mai (Bus) / Place Aissat Idir (Bus),intersection,36.757966,3.053709
-I80,El Madania / El Afia Garidi,intersection,36.738948,3.05951
-I81,Place 1er Mai (Bus) / Palais du Peuple,intersection,36.758464,3.047339
-I82,Hamma / Place Aissat Idir (Bus),intersection,36.756326,3.062029
-I83,Ali Boumendjel / Tafourah Grande Poste,intersection,36.776106,3.057605
-I84,Ben Omar / Station Kouba,intersection,36.727995,3.075955
-I85,Ali Boumendjel / Grande Poste Bus,intersection,36.776175,3.057996
-I86,Place des Martyrs (Metro) / Ali Boumendjel,intersection,36.782327,3.056551
-I87,El Madania / Diar Es Saada,intersection,36.743506,3.060542
-I88,El Harrach Gare / El Harrach Centre,intersection,36.720787,3.132957
-I89,Bachdjarah Tennis / Bachdjarah (Metro),intersection,36.719664,3.108658
-I90,Bachdjarah Tennis / Station des Ateliers,intersection,36.714775,3.104787
-I91,Hydra / El Mouradia,intersection,36.745587,3.045551
-I92,Bachdjarah Tennis / Hai El Badr (Bus),intersection,36.72104,3.101835
-I93,Khelifa Boukhalfa / Sidi Mhamed,intersection,36.763312,3.045955
-I94,Gue de Constantine / Ain Naadja Metro,intersection,36.707161,3.085326
-I95,El Mouradia / Diar Es Saada,intersection,36.747401,3.052789
-I96,Jardin d Essais / El Madania,intersection,36.748178,3.063251
-I97,Place des Martyrs (Bus) / Basta Ali,intersection,36.789595,3.056401
-I98,Amirouche / El Annasser,intersection,36.740253,3.090202
-I99,Ali Boumendjel / Place des Martyrs (Bus),intersection,36.782563,3.056979
-I100,Amirouche / Gare Routiere,intersection,36.742371,3.098618
-I101,Bir Mourad Rais / Diar Es Saada,intersection,36.742547,3.051049
-I102,Tafourah Grande Poste / Station 2 Mai,intersection,36.769653,3.056658
-I103,Bachdjarah Tennis / Bachdjarah (Bus),intersection,36.71863,3.110874
-I104,Aissat Idir (Metro) / Place 1er Mai (Bus),intersection,36.761033,3.056989
-I105,Gue de Constantine / Cité 1200 Logts,intersection,36.707265,3.085546
-I106,Place des Martyrs (Metro) / Basta Ali,intersection,36.789328,3.056894
-I107,Khelifa Boukhalfa / Palais du Peuple,intersection,36.762719,3.045088
-I108,Place Aissat Idir (Bus) / Station 2 Mai,intersection,36.760797,3.057166
-I109,Gue de Constantine / Ain Naadja Bus,intersection,36.706767,3.084141
-I110,Borj El Bahri / Alger Plage,intersection,36.778909,3.243787
-I111,Khelifa Boukhalfa / 1er Mai (Metro),intersection,36.764306,3.056038
-I112,Mer et Soleil / Hai El Badr (Metro),intersection,36.729281,3.095054
-I113,Hai El Badr (Metro) / Bachdjarah Tennis,intersection,36.721792,3.100107
+T1,حي مختار زرهوني,tram,36.729478,3.174324
+T2,الإقامة الجامعية - ح ج ب 1,tram,36.732251,3.184065
+T3,باب الزوار - الجسر,tram,36.724346,3.184784
+T4,جامعة باب الزوار,tram,36.72081,3.179575
+T5,حي رابية,tram,36.724481,3.17697
+T6,حي المندرين,tram,36.732554,3.173294
+T7,الصنوبر,tram,36.732199,3.167029
+T8,قصر المعارض,tram,36.731269,3.161369
+T9,الديار الخمس,tram,36.725881,3.150803
+T10,بكري بوقرة,tram,36.727811,3.143435
+T11,جسر الحراش,tram,36.730278,3.13016
+T12,طرابلس - المقرية,tram,36.737032,3.113677
+T13,طرابلس - حمداش,tram,36.740719,3.10409
+T14,طرابلس - المسجد,tram,36.743263,3.097413
+T15,المعدومين,tram,36.745993,3.086813
+T16,برج الكيفان - العيادة,tram,36.74816,3.197076
+T17,برج الكيفان - وسط,tram,36.747025,3.191002
+T18,برج الكيفان - الثانوية,tram,36.745327,3.187668
+T19,حي الصباح,tram,36.740974,3.18609
+T20,حي 8 ماي 1945,tram,36.737328,3.184909
+T21,العناصر,tram,36.742878,3.083489
+T22,حي 5 جويلية,tram,36.721527,3.182819
+T23,موحوس,tram,36.749304,3.206485
+T24,الهواء الجميل,tram,36.732817,3.124631
+T25,الخروبة,tram,36.735714,3.118177
+T26,Bellevue,tram,36.729498,3.136052
+T27,طرابلس- الثعالبية,tram,36.745218,3.092295
+T28,بن زرقة,tram,36.773041,3.245156
+T29,ميموني محمود,tram,36.750314,3.211992
+T30,بن مرابط,tram,36.753567,3.220095
+T31,سيدي ادريس,tram,36.766032,3.238426
+T32,مقهى شرقي,tram,36.777453,3.250164
+T33,بن مراد,tram,36.758991,3.229404
+T34,الحي الدبلوماسي,tram,36.773957,3.259356
+T35,درڨانة وسط,tram,36.771973,3.260306
+T36,جامعة درقانة,tram,36.777701,3.258862
+T37,Caroubier - Centre Équestre,tram,36.735744,3.119397
+T38,La Glacière,tram,36.733478,3.124135
+T40,بن رضوان,tram,36.755438,3.224216
+I135,Tafourah Grande Poste / Grande Poste Bus,intersection,36.772698,3.058776
+I136,الهواء الجميل / La Glacière,intersection,36.734513,3.122226
+I137,Bachdjarah (Metro) / Bachdjarah (Bus),intersection,36.723779,3.115004
+I138,Palais du Peuple / Sidi Mhamed,intersection,36.758842,3.04425
+I139,الخروبة / Caroubier - Centre Équestre,intersection,36.736113,3.118711
+I140,Place des Martyrs (Metro) / Place des Martyrs (Bus),intersection,36.786168,3.059735
+I141,Ain Naadja Metro / Cité 1200 Logts,intersection,36.705131,3.079707
+I142,Les Fusilles / العناصر,intersection,36.742934,3.082671
+I143,Hai El Badr (Metro) / Hai El Badr (Bus),intersection,36.724534,3.101334
+I144,Ain Naadja Metro / Ain Naadja Bus,intersection,36.705814,3.078515
+I145,Borj El Bahri / مقهى شرقي,intersection,36.777569,3.24922
+I146,Aissat Idir (Metro) / Place Aissat Idir (Bus),intersection,36.755052,3.060383
+I147,الحي الدبلوماسي / درڨانة وسط,intersection,36.772662,3.259478
+I148,Place Ferhani / Basta Ali,intersection,36.793195,3.052893
+I149,Ain Naadja Bus / Cité 1200 Logts,intersection,36.706012,3.07894
+I150,El Annasser / العناصر,intersection,36.743392,3.085144
+I151,جامعة باب الزوار / حي 5 جويلية,intersection,36.719534,3.180828
+I152,Dergana / Borj El Bahri,intersection,36.778694,3.246918
+I153,برج الكيفان - وسط / برج الكيفان - الثانوية,intersection,36.746522,3.189022
+I154,El Annasser / المعدومين,intersection,36.743975,3.084759
+I155,حي مختار زرهوني / حي المندرين,intersection,36.731339,3.174267
+I156,باب الزوار - الجسر / حي 5 جويلية,intersection,36.722884,3.184252
+I157,1er Mai (Metro) / Place Aissat Idir (Bus),intersection,36.758629,3.057374
+I158,Gare Routiere / طرابلس - حمداش,intersection,36.742219,3.102228
+I159,Gare Routiere / طرابلس - المسجد,intersection,36.741601,3.101606
+I160,Les Fusilles / El Annasser,intersection,36.743572,3.084323
+I161,1er Mai (Metro) / Aissat Idir (Metro),intersection,36.758641,3.06083
+I162,الحي الدبلوماسي / جامعة درقانة,intersection,36.776165,3.259353
+I163,حي الصباح / حي 8 ماي 1945,intersection,36.739131,3.185309
+I164,بن مرابط / بن رضوان,intersection,36.754556,3.222054
+I165,طرابلس - المقرية / الخروبة,intersection,36.735953,3.116392
+I166,Khelifa Boukhalfa / Place Audin,intersection,36.767508,3.051917
+I167,المعدومين / العناصر,intersection,36.744426,3.085237
+I168,Reghaia / El Kerrouch,intersection,36.739485,3.332346
+I169,جامعة باب الزوار / حي رابية,intersection,36.722505,3.177953
+I170,Khelifa Boukhalfa / Station 2 Mai,intersection,36.765603,3.052833
+I171,Dergana / مقهى شرقي,intersection,36.778662,3.247375
+I172,Amirouche / Mer et Soleil,intersection,36.735603,3.096061
+I173,Caroubier - Centre Équestre / La Glacière,intersection,36.734845,3.12193
+I174,المعدومين / طرابلس- الثعالبية,intersection,36.746399,3.089069
+I175,برج الكيفان - الثانوية / حي الصباح,intersection,36.743151,3.186773
+I176,طرابلس - المسجد / طرابلس- الثعالبية,intersection,36.744917,3.094533
+I177,الصنوبر / قصر المعارض,intersection,36.731522,3.164359
+I178,طرابلس - المقرية / Caroubier - Centre Équestre,intersection,36.735755,3.116948
+I179,جسر الحراش / Bellevue,intersection,36.729484,3.133817
+I180,Place Audin / Station 2 Mai,intersection,36.767259,3.053607
+I181,برج الكيفان - العيادة / برج الكيفان - وسط,intersection,36.74776,3.193984
+I182,حي المندرين / الصنوبر,intersection,36.732506,3.170132
+I183,جسر الحراش / الهواء الجميل,intersection,36.730991,3.127028
+I184,الهواء الجميل / Caroubier - Centre Équestre,intersection,36.734526,3.122203
+I185,الإقامة الجامعية - ح ج ب 1 / حي 8 ماي 1945,intersection,36.734894,3.184682
+I186,Les Fusilles / المعدومين,intersection,36.743726,3.084507
+I187,الخروبة / La Glacière,intersection,36.735146,3.121525
+I188,حي مختار زرهوني / حي رابية,intersection,36.726578,3.174639
+I189,بن مراد / بن رضوان,intersection,36.757253,3.226945
+I190,باب الزوار - الجسر / جامعة باب الزوار,intersection,36.723227,3.180818
+I191,Aissat Idir (Metro) / Hamma,intersection,36.755185,3.063844
+I192,1er Mai (Metro) / Station 2 Mai,intersection,36.762206,3.056821
+I193,حي رابية / حي 5 جويلية,intersection,36.722319,3.179727
+I194,Place Audin / Grande Poste Bus,intersection,36.770118,3.055158
+I195,Khelifa Boukhalfa / Place 1er Mai (Bus),intersection,36.762989,3.050458
+I196,Amirouche / طرابلس - المسجد,intersection,36.740565,3.096313
+I197,1er Mai (Metro) / Place 1er Mai (Bus),intersection,36.761695,3.055882
+I198,جسر الحراش / La Glacière,intersection,36.731093,3.127137
+I199,Place 1er Mai (Bus) / Sidi Mhamed,intersection,36.758805,3.04769
+I200,درڨانة وسط / جامعة درقانة,intersection,36.774915,3.25946
+I201,Place 1er Mai (Bus) / Station 2 Mai,intersection,36.763607,3.051971
+I202,طرابلس - حمداش / طرابلس - المسجد,intersection,36.741942,3.100721
+I203,الهواء الجميل / الخروبة,intersection,36.734778,3.121572
+I204,Dergana / Alger Plage,intersection,36.779052,3.241724
+I205,بن زرقة / مقهى شرقي,intersection,36.775785,3.247605
+I206,Hamma / Jardin d Essais,intersection,36.750352,3.069779
+I207,Tafourah Grande Poste / Place Audin,intersection,36.770207,3.055605
+I208,بكري بوقرة / Bellevue,intersection,36.728199,3.140006
+I209,الديار الخمس / بكري بوقرة,intersection,36.726363,3.147691
+I210,Ali Boumendjel / Tafourah Grande Poste,intersection,36.776106,3.057605
+I211,مقهى شرقي / جامعة درقانة,intersection,36.778129,3.254298
+I212,Ben Omar / Station Kouba,intersection,36.727995,3.075955
+I213,برج الكيفان - وسط / حي الصباح,intersection,36.744876,3.187388
+I214,ميموني محمود / بن مرابط,intersection,36.751638,3.215956
+I215,Station 2 Mai / Grande Poste Bus,intersection,36.769231,3.056498
+I216,Amirouche / El Annasser,intersection,36.740253,3.090202
+I217,برج الكيفان - الثانوية / حي 8 ماي 1945,intersection,36.741331,3.18611
+I218,طرابلس - المقرية / طرابلس - حمداش,intersection,36.738837,3.108859

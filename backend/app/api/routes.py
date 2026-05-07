@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 from app.algorithms.routers import AStarRouter, route_to_json
 from app.algorithms.bidirectional import BidirectionalBFSRouter
 from app.algorithms.dijkstra import DijkstraRouter
+from app.core.config import NORM_TIME, NORM_PRICE, NORM_CO2
 import math
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -71,6 +72,11 @@ def build_route_response(result, algorithm_name):
         "algorithm": algorithm_name,
         "nodes_expanded": result.get("nodes_expanded", 0),
         "weights_used": result.get("weights", {}),
+        "normalization_factors": {
+            "time_minutes_per_unit": NORM_TIME,
+            "price_dzd_per_unit": NORM_PRICE,
+            "co2_grams_per_unit": NORM_CO2,
+        },
     }
 
     return base
@@ -115,7 +121,7 @@ def bidirectional_route():
             }), 404
 
         result["weights"] = weights
-        response = build_route_response(result, "Bidirectional BFS")
+        response = build_route_response(result, "Bidirectional Dijkstra")
 
         meeting_id = result.get("meeting_node")
         response["meta"]["meeting_node"] = meeting_id
@@ -167,7 +173,7 @@ def health():
         "status": "ok",
         "nodes": G.number_of_nodes() if G else 0,
         "edges": G.number_of_edges() if G else 0,
-        "algorithms": ["A* Search", "Bidirectional BFS", "Dijkstra"],
+        "algorithms": ["A* Search", "Bidirectional Dijkstra", "Dijkstra"],
         "sample_nodes": sample_nodes
     }), 200
 
