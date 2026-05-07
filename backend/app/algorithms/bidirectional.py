@@ -12,6 +12,7 @@ class BidirectionalDijkstraRouter(BaseRouter):
     def __init__(self, graph, node_database=None, max_total_walk_km=1.0):
         super().__init__(graph, node_database=node_database)
         self.max_total_walk_m = int(round(float(max_total_walk_km) * 1000.0))
+        self.walk_cap_enabled = self.max_total_walk_m >= 0
 
     def find_path(self, start: int, end: int, weights: dict) -> dict | None:
         if start not in self.graph or end not in self.graph:
@@ -88,7 +89,7 @@ class BidirectionalDijkstraRouter(BaseRouter):
                 nodes_expanded += 1
 
                 for bwd_state in settled_bwd_by_node.get(current, []):
-                    if walked_fwd + bwd_state[1] > self.max_total_walk_m:
+                    if self.walk_cap_enabled and walked_fwd + bwd_state[1] > self.max_total_walk_m:
                         continue
                     total = current_dist + dist_bwd[bwd_state]
                     _consider_meeting(current_state, bwd_state, total)
@@ -96,7 +97,7 @@ class BidirectionalDijkstraRouter(BaseRouter):
                 for _, neighbor, _key, data in self.graph.out_edges(current, keys=True, data=True):
                     walk_step = _walk_m(data)
                     next_walk_fwd = walked_fwd + walk_step
-                    if next_walk_fwd > self.max_total_walk_m:
+                    if self.walk_cap_enabled and next_walk_fwd > self.max_total_walk_m:
                         continue
 
                     neighbor_state = (neighbor, next_walk_fwd)
@@ -108,7 +109,7 @@ class BidirectionalDijkstraRouter(BaseRouter):
                         edge_fwd[neighbor_state] = dict(data)
                         heapq.heappush(pq_fwd, (tentative, neighbor_state))
                         for bwd_state in settled_bwd_by_node.get(neighbor, []):
-                            if next_walk_fwd + bwd_state[1] > self.max_total_walk_m:
+                            if self.walk_cap_enabled and next_walk_fwd + bwd_state[1] > self.max_total_walk_m:
                                 continue
                             total = tentative + dist_bwd[bwd_state]
                             _consider_meeting(neighbor_state, bwd_state, total)
@@ -122,7 +123,7 @@ class BidirectionalDijkstraRouter(BaseRouter):
                 nodes_expanded += 1
 
                 for fwd_state in settled_fwd_by_node.get(current, []):
-                    if walked_bwd + fwd_state[1] > self.max_total_walk_m:
+                    if self.walk_cap_enabled and walked_bwd + fwd_state[1] > self.max_total_walk_m:
                         continue
                     total = current_dist + dist_fwd[fwd_state]
                     _consider_meeting(fwd_state, current_state, total)
@@ -130,7 +131,7 @@ class BidirectionalDijkstraRouter(BaseRouter):
                 for predecessor, _, _key, data in self.graph.in_edges(current, keys=True, data=True):
                     walk_step = _walk_m(data)
                     next_walk_bwd = walked_bwd + walk_step
-                    if next_walk_bwd > self.max_total_walk_m:
+                    if self.walk_cap_enabled and next_walk_bwd > self.max_total_walk_m:
                         continue
 
                     predecessor_state = (predecessor, next_walk_bwd)
@@ -142,7 +143,7 @@ class BidirectionalDijkstraRouter(BaseRouter):
                         edge_bwd[predecessor_state] = dict(data)
                         heapq.heappush(pq_bwd, (tentative, predecessor_state))
                         for fwd_state in settled_fwd_by_node.get(predecessor, []):
-                            if next_walk_bwd + fwd_state[1] > self.max_total_walk_m:
+                            if self.walk_cap_enabled and next_walk_bwd + fwd_state[1] > self.max_total_walk_m:
                                 continue
                             total = tentative + dist_fwd[fwd_state]
                             _consider_meeting(fwd_state, predecessor_state, total)

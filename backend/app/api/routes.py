@@ -89,8 +89,14 @@ def astar_route():
         return jsonify({"status": "error", "message": err}), 400
 
     try:
-        router = AStarRouter(graph=G, node_database=node_database)
+        # Soft walking constraint: try <=1km first, then relax only if needed.
+        router = AStarRouter(graph=G, node_database=node_database, max_total_walk_km=1.0)
         result = router.find_path(start, end, weights)
+        relaxed_walk_cap = False
+        if result is None:
+            relaxed_router = AStarRouter(graph=G, node_database=node_database, max_total_walk_km=-1.0)
+            result = relaxed_router.find_path(start, end, weights)
+            relaxed_walk_cap = result is not None
         if result is None:
             return jsonify({
                 "status": "error",
@@ -99,6 +105,8 @@ def astar_route():
 
         result["weights"] = weights
         response = build_route_response(result, "A* Search")
+        response["meta"]["walk_cap_km"] = 1.0
+        response["meta"]["walk_cap_relaxed"] = relaxed_walk_cap
         return jsonify(response), 200
 
     except Exception as e:
@@ -112,8 +120,16 @@ def bidirectional_route():
         return jsonify({"status": "error", "message": err}), 400
 
     try:
-        router = BidirectionalBFSRouter(graph=G, node_database=node_database)
+        # Soft walking constraint: try <=1km first, then relax only if needed.
+        router = BidirectionalBFSRouter(graph=G, node_database=node_database, max_total_walk_km=1.0)
         result = router.find_path(start, end, weights)
+        relaxed_walk_cap = False
+        if result is None:
+            relaxed_router = BidirectionalBFSRouter(
+                graph=G, node_database=node_database, max_total_walk_km=-1.0
+            )
+            result = relaxed_router.find_path(start, end, weights)
+            relaxed_walk_cap = result is not None
         if result is None:
             return jsonify({
                 "status": "error",
@@ -129,6 +145,8 @@ def bidirectional_route():
             node_database.get(meeting_id, {}).get("name", "Unknown")
             if meeting_id is not None else None
         )
+        response["meta"]["walk_cap_km"] = 1.0
+        response["meta"]["walk_cap_relaxed"] = relaxed_walk_cap
 
         return jsonify(response), 200
 
@@ -143,8 +161,14 @@ def dijkstra_route():
         return jsonify({"status": "error", "message": err}), 400
 
     try:
-        router = DijkstraRouter(graph=G, node_database=node_database)
+        # Soft walking constraint: try <=1km first, then relax only if needed.
+        router = DijkstraRouter(graph=G, node_database=node_database, max_total_walk_km=1.0)
         result = router.find_path(start, end, weights)
+        relaxed_walk_cap = False
+        if result is None:
+            relaxed_router = DijkstraRouter(graph=G, node_database=node_database, max_total_walk_km=-1.0)
+            result = relaxed_router.find_path(start, end, weights)
+            relaxed_walk_cap = result is not None
         if result is None:
             return jsonify({
                 "status": "error",
@@ -153,6 +177,8 @@ def dijkstra_route():
 
         result["weights"] = weights
         response = build_route_response(result, "Dijkstra")
+        response["meta"]["walk_cap_km"] = 1.0
+        response["meta"]["walk_cap_relaxed"] = relaxed_walk_cap
         return jsonify(response), 200
 
     except Exception as e:

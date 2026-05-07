@@ -37,6 +37,14 @@ export const Sidebar = () => {
   };
 
   const meta = getMeta();
+  const walkedKm =
+    route && route.length
+      ? route.reduce((acc, step) => {
+          if (step?.mode !== "Walk") return acc;
+          const d = Number(step?.distance_km || 0);
+          return acc + (Number.isFinite(d) ? d : 0);
+        }, 0)
+      : 0;
 
   return (
     <aside
@@ -115,6 +123,11 @@ export const Sidebar = () => {
                   <div className="text-xs text-slate-400">
                     {meta?.nodes_expanded || 0} nodes explored
                   </div>
+                  {meta?.walk_cap_relaxed && (
+                    <div className="text-xs text-amber-400 mt-0.5">
+                      ⚠ Walk cap ({meta?.walk_cap_km ?? 1} km) was exceeded as fallback
+                    </div>
+                  )}
                   {meta?.meeting_name && (
                     <div className="text-xs text-purple-400 mt-0.5">
                       📍 Met at: {meta.meeting_name}
@@ -143,6 +156,9 @@ export const Sidebar = () => {
             <div className="p-4 rounded-xl bg-slate-800/60 border border-slate-700">
               <div className="text-xs font-medium text-slate-400 uppercase tracking-wider mb-3">
                 Route Summary
+              </div>
+              <div className="text-xs text-slate-300 mb-3">
+                Walked: <span className="font-semibold text-white">{walkedKm.toFixed(2)} km</span>
               </div>
               <div className="space-y-2">
                 {route.slice(0, 5).map((step, idx) => (

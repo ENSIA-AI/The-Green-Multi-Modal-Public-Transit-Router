@@ -58,8 +58,16 @@ def _parse_node_id(node_str):
     if pd.isna(node_str):
         return None
     s = str(node_str).strip()
-    if s.startswith("N"):
-        return int(s[1:])
+    # Keep consistent with app.core.graph_loader._parse_node_id
+    prefix_offsets = {
+        "N": 0,
+        "I": 1000,
+        "T": 2000,
+    }
+    if len(s) >= 2 and s[0].isalpha() and s[1:].isdigit():
+        p = s[0].upper()
+        if p in prefix_offsets:
+            return prefix_offsets[p] + int(s[1:])
     try:
         return int(s)
     except:
