@@ -36,7 +36,7 @@ const FitBounds = ({ positions }) => {
   return null;
 };
 
-const RoutePolylines = ({ route, showMarkers = true }) => {
+const RoutePolylines = ({ route, showMarkers = true, polylineColor = null, polylineOpacity = null, polylineWeight = null }) => {
   if (!route || route.length < 2) return null;
 
   const allPositions = [];
@@ -86,7 +86,7 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
       segments.push({
         positions: segmentPositions,
         mode: mode,
-        color: modeColor
+        color: polylineColor || modeColor
       });
     } else if (currentStep.lat && currentStep.lon && nextStep.lat && nextStep.lon) {
       const directPositions = [
@@ -97,7 +97,7 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
       segments.push({
         positions: directPositions,
         mode: mode,
-        color: modeColor
+        color: polylineColor || modeColor
       });
     }
   }
@@ -144,8 +144,8 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
           positions={segment.positions}
           pathOptions={{
             color: segment.color,
-            weight: 6,
-            opacity: 0.9,
+            weight: polylineWeight ?? 6,
+            opacity: polylineOpacity ?? 0.9,
             lineCap: "round",
             lineJoin: "round",
           }}

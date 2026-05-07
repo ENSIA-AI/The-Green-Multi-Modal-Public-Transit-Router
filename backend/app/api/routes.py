@@ -1,6 +1,10 @@
 from flask import Blueprint, request, jsonify
 from app.algorithms.routers import AStarRouter, route_to_json
-from app.algorithms.bidirectional import BidirectionalBFSRouter
+from app.algorithms.bidirectional import (
+    BidirectionalAStarRouter,
+    BidirectionalBFSRouter,
+    BidirectionalDijkstraRouter,
+)
 from app.algorithms.dijkstra import DijkstraRouter
 from app.core.config import NORM_TIME, NORM_PRICE, NORM_CO2
 import math
@@ -121,11 +125,11 @@ def bidirectional_route():
 
     try:
         # Soft walking constraint: try <=1km first, then relax only if needed.
-        router = BidirectionalBFSRouter(graph=G, node_database=node_database, max_total_walk_km=1.0)
+        router = BidirectionalAStarRouter(graph=G, node_database=node_database, max_total_walk_km=1.0)
         result = router.find_path(start, end, weights)
         relaxed_walk_cap = False
         if result is None:
-            relaxed_router = BidirectionalBFSRouter(
+            relaxed_router = BidirectionalAStarRouter(
                 graph=G, node_database=node_database, max_total_walk_km=-1.0
             )
             result = relaxed_router.find_path(start, end, weights)
@@ -137,7 +141,7 @@ def bidirectional_route():
             }), 404
 
         result["weights"] = weights
-        response = build_route_response(result, "Bidirectional Dijkstra")
+        response = build_route_response(result, "Bidirectional A*")
 
         meeting_id = result.get("meeting_node")
         response["meta"]["meeting_node"] = meeting_id
@@ -148,6 +152,74 @@ def bidirectional_route():
         response["meta"]["walk_cap_km"] = 1.0
         response["meta"]["walk_cap_relaxed"] = relaxed_walk_cap
 
+        return jsonify(response), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@api_bp.route("/route/bidirectional/bfs", methods=["POST"])
+def bidirectional_bfs_route():
+    start, end, weights, err = parse_route_request()
+    if err:
+        return jsonify({"status": "error", "message": err}), 400
+
+    try:
+        router = BidirectionalBFSRouter(graph=G, node_database=node_database, max_total_walk_km=1.0)
+        result = router.find_path(start, end, weights)
+        relaxed_walk_cap = False
+        if result is None:
+            relaxed_router = BidirectionalBFSRouter(
+                graph=G, node_database=node_database, max_total_walk_km=-1.0
+            )
+            result = relaxed_router.find_path(start, end, weights)
+            relaxed_walk_cap = result is not None
+        if result is None:
+            return jsonify({"status": "error", "message": "No path found between these two points."}), 404
+
+        result["weights"] = weights
+        response = build_route_response(result, "Bidirectional BFS")
+        meeting_id = result.get("meeting_node")
+        response["meta"]["meeting_node"] = meeting_id
+        response["meta"]["meeting_name"] = (
+            node_database.get(meeting_id, {}).get("name", "Unknown") if meeting_id is not None else None
+        )
+        response["meta"]["walk_cap_km"] = 1.0
+        response["meta"]["walk_cap_relaxed"] = relaxed_walk_cap
+        return jsonify(response), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@api_bp.route("/route/bidirectional/dijkstra", methods=["POST"])
+def bidirectional_dijkstra_route():
+    start, end, weights, err = parse_route_request()
+    if err:
+        return jsonify({"status": "error", "message": err}), 400
+
+    try:
+        router = BidirectionalDijkstraRouter(graph=G, node_database=node_database, max_total_walk_km=1.0)
+        result = router.find_path(start, end, weights)
+        relaxed_walk_cap = False
+        if result is None:
+            relaxed_router = BidirectionalDijkstraRouter(
+                graph=G, node_database=node_database, max_total_walk_km=-1.0
+            )
+            result = relaxed_router.find_path(start, end, weights)
+            relaxed_walk_cap = result is not None
+        if result is None:
+            return jsonify({"status": "error", "message": "No path found between these two points."}), 404
+
+        result["weights"] = weights
+        response = build_route_response(result, "Bidirectional Dijkstra")
+        meeting_id = result.get("meeting_node")
+        response["meta"]["meeting_node"] = meeting_id
+        response["meta"]["meeting_name"] = (
+            node_database.get(meeting_id, {}).get("name", "Unknown") if meeting_id is not None else None
+        )
+        response["meta"]["walk_cap_km"] = 1.0
+        response["meta"]["walk_cap_relaxed"] = relaxed_walk_cap
         return jsonify(response), 200
 
     except Exception as e:
@@ -199,7 +271,7 @@ def health():
         "status": "ok",
         "nodes": G.number_of_nodes() if G else 0,
         "edges": G.number_of_edges() if G else 0,
-        "algorithms": ["A* Search", "Bidirectional Dijkstra", "Dijkstra"],
+        "algorithms": ["A* Search", "Bidirectional A*", "Bidirectional BFS", "Bidirectional Dijkstra", "Dijkstra"],
         "sample_nodes": sample_nodes
     }), 200
 

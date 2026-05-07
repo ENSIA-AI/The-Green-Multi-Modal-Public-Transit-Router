@@ -11,7 +11,9 @@ import "leaflet/dist/leaflet.css";
 
 const ALGORITHMS = [
   { id: "astar", name: "A* Search", color: "#3B82F6", icon: "⚡" },
-  { id: "bidirectional", name: "Bidirectional BFS", color: "#8B5CF6", icon: "↔" },
+  { id: "bidir_astar", name: "Bi-A*", color: "#8B5CF6", icon: "↔" },
+  { id: "bidir_bfs", name: "Bi-BFS", color: "#A855F7", icon: "↔" },
+  { id: "bidir_dijkstra", name: "Bi-Dijkstra", color: "#7C3AED", icon: "↔" },
   { id: "dijkstra", name: "Dijkstra", color: "#F59E0B", icon: "◎" },
 ];
 
@@ -108,7 +110,7 @@ const RoutePage = () => {
 
   const getMeta = () => {
     if (algorithm === "astar") return astarMeta;
-    if (algorithm === "bidirectional") return biMeta;
+    if (algorithm === "bidir_astar" || algorithm === "bidir_bfs" || algorithm === "bidir_dijkstra") return biMeta;
     if (algorithm === "dijkstra") return dijkstraMeta;
     return null;
   };

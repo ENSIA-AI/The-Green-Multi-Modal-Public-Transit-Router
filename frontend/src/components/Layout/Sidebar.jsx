@@ -11,7 +11,9 @@ const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)
 
 const ALGORITHM_INFO = {
   astar: { name: "A* Search", icon: "⚡", color: "blue" },
-  bidirectional: { name: "Bidirectional BFS", icon: "↔", color: "purple" },
+  bidir_astar: { name: "Bidirectional A*", icon: "↔", color: "purple" },
+  bidir_bfs: { name: "Bidirectional BFS", icon: "↔", color: "purple" },
+  bidir_dijkstra: { name: "Bidirectional Dijkstra", icon: "↔", color: "purple" },
   dijkstra: { name: "Dijkstra", icon: "◎", color: "amber" },
 };
 
@@ -31,7 +33,7 @@ export const Sidebar = () => {
   const getMeta = () => {
     if (testAllAlgorithms) return null;
     if (algorithm === "astar") return astarMeta;
-    if (algorithm === "bidirectional") return biMeta;
+    if (algorithm === "bidir_astar" || algorithm === "bidir_bfs" || algorithm === "bidir_dijkstra") return biMeta;
     if (algorithm === "dijkstra") return dijkstraMeta;
     return null;
   };

@@ -11,12 +11,28 @@ const ALGORITHMS = [
     tooltip: "Uses a heuristic to explore smarter — fast and optimal"
   },
   {
-    id: "bidirectional",
+    id: "bidir_astar",
+    label: "Bi-A*",
+    fullLabel: "Bidirectional A*",
+    icon: "↔",
+    color: "purple",
+    tooltip: "Two A* searches from both ends — typically fewer expansions"
+  },
+  {
+    id: "bidir_bfs",
     label: "Bi-BFS",
     fullLabel: "Bidirectional BFS",
     icon: "↔",
     color: "purple",
-    tooltip: "Searches from both ends simultaneously — reduces search space"
+    tooltip: "Two BFS frontiers from both ends — unweighted shortest path in edges"
+  },
+  {
+    id: "bidir_dijkstra",
+    label: "Bi-Dij",
+    fullLabel: "Bidirectional Dijkstra",
+    icon: "↔",
+    color: "purple",
+    tooltip: "Two Dijkstra searches from both ends — weighted optimal path"
   },
   {
     id: "dijkstra",

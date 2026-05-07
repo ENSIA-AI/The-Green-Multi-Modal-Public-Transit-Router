@@ -70,6 +70,30 @@ export const fetchBidirectionalRoute = async ({ start, end, weights }) => {
   });
 };
 
+export const fetchBidirectionalBfsRoute = async ({ start, end, weights }) => {
+  return postRoute('/api/route/bidirectional/bfs', {
+    start: parseInt(start),
+    end: parseInt(end),
+    weights: {
+      time: parseFloat(weights.time),
+      price: parseFloat(weights.price),
+      co2: parseFloat(weights.co2),
+    }
+  });
+};
+
+export const fetchBidirectionalDijkstraRoute = async ({ start, end, weights }) => {
+  return postRoute('/api/route/bidirectional/dijkstra', {
+    start: parseInt(start),
+    end: parseInt(end),
+    weights: {
+      time: parseFloat(weights.time),
+      price: parseFloat(weights.price),
+      co2: parseFloat(weights.co2),
+    }
+  });
+};
+
 export const fetchDijkstraRoute = async ({ start, end, weights }) => {
   try {
     const response = await axios.post(`${API_BASE}/api/route/dijkstra`, {
@@ -99,6 +123,21 @@ export const fetchAllAlgorithms = async ({ start, end, weights }) => {
     bidirectional: biResult.data,
     dijkstra: dijkstraResult.data,
     error: astarResult.error || biResult.error || dijkstraResult.error
+  };
+};
+
+export const fetchAllBidirectionalVariants = async ({ start, end, weights }) => {
+  const [astar, bfs, dijkstra] = await Promise.all([
+    fetchBidirectionalRoute({ start, end, weights }),
+    fetchBidirectionalBfsRoute({ start, end, weights }),
+    fetchBidirectionalDijkstraRoute({ start, end, weights }),
+  ]);
+
+  return {
+    bidir_astar: astar.data,
+    bidir_bfs: bfs.data,
+    bidir_dijkstra: dijkstra.data,
+    error: astar.error || bfs.error || dijkstra.error,
   };
 };
 
