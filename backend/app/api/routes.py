@@ -1,7 +1,6 @@
 from flask import Blueprint, request, jsonify
-from app.algorithms.routers import AStarRouter, route_to_json
-from app.algorithms.bidirectional import BidirectionalBFSRouter
-from app.algorithms.dijkstra import DijkstraRouter
+from app.algorithms.routers import AStarRouter, route_to_json, DijkstraRouter
+from app.algorithms.bidirectional import BidirectionalRouter
 import math
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -9,182 +8,100 @@ api_bp = Blueprint("api", __name__, url_prefix="/api")
 G = None
 node_database = None
 
-
 def init_routes(graph, node_db):
     global G, node_database
     G = graph
     node_database = node_db
 
-
 def parse_route_request():
     body = request.get_json(force=True, silent=True)
     if not body:
         return None, None, None, "Request body must be valid JSON"
-
     try:
         start = int(body["start"])
         end = int(body["end"])
     except (KeyError, ValueError, TypeError):
         return None, None, None, "Fields 'start' and 'end' must be integers"
-
     raw_w = body.get("weights", {})
-    w_time = float(raw_w.get("time", 0.33))
-    w_price = float(raw_w.get("price", 0.33))
-    w_co2 = float(raw_w.get("co2", 0.34))
-
-    total = w_time + w_price + w_co2
+    w_t = float(raw_w.get("time", 0.33))
+    w_p = float(raw_w.get("price", 0.33))
+    w_c = float(raw_w.get("co2", 0.34))
+    total = w_t + w_p + w_c
     if total > 0:
-        w_time /= total
-        w_price /= total
-        w_co2 /= total
+        w_t /= total; w_p /= total; w_c /= total
     else:
-        w_time, w_price, w_co2 = 0.33, 0.33, 0.34
-
-    weights = {"time": w_time, "price": w_price, "co2": w_co2}
-
-    if G and start not in G:
-        return None, None, None, f"Start node {start} not found in graph"
-    if G and end not in G:
-        return None, None, None, f"End node {end} not found in graph"
-
+        w_t, w_p, w_c = 0.33, 0.33, 0.34
+    weights = {"time": w_t, "price": w_p, "co2": w_c}
+    if G and start not in G: return None, None, None, f"Start node {start} not found"
+    if G and end not in G: return None, None, None, f"End node {end} not found"
     return start, end, weights, None
 
-
 def build_route_response(result, algorithm_name):
-    base = route_to_json(result, node_database)
-    if base.get("status") == "error":
-        return base
-
-    total = round(base.get("metrics", {}).get("total_price_dzd", 0), 2)
-    subtotal = round(total * 0.85, 2)
-    tax = round(total - subtotal, 2)
-
-    price_breakdown = {
-        "segments": base.get("segments", []),
-        "total": total,
-        "subtotal": subtotal,
-        "tax": tax,
+    if not result: return {"status": "error", "message": "No path found."}
+    resp = route_to_json(result, node_database)
+    if resp.get("status") == "error": return resp
+    
+    # metrics for frontend
+    total_price = float(resp.get("total_price", 0))
+    subtotal = round(total_price * 0.85, 2)
+    tax = round(total_price - subtotal, 2)
+    
+    resp["metrics"] = {
+        "total_time_min": round(float(resp.get("total_time",0)), 2),
+        "total_price_dzd": total_price,
+        "total_co2_kg": round(float(resp.get("total_co2",0)), 2),
+        "total_distance_km": round(float(resp.get("total_distance",0)), 3)
     }
 
-    base["price_breakdown"] = price_breakdown
-    base["meta"] = {
+    resp["price_breakdown"] = {
+        "segments": [{ "from": u, "to": v, "mode": d.get("mode","Walk"), "geometry": d.get("geometry") } for u, v, d in result.get("edges", [])],
+        "total": total_price, "subtotal": subtotal, "tax": tax
+    }
+    resp["route_steps"] = resp.get("steps", [])
+    resp["meta"] = {
         "algorithm": algorithm_name,
         "nodes_expanded": result.get("nodes_expanded", 0),
-        "weights_used": result.get("weights", {}),
+        "weights_used": result.get("weights", {})
     }
-
-    return base
-
+    return resp
 
 @api_bp.route("/route", methods=["POST"])
 def astar_route():
-    start, end, weights, err = parse_route_request()
-    if err:
-        return jsonify({"status": "error", "message": err}), 400
-
+    s, e, w, err = parse_route_request()
+    if err: return jsonify({"status": "error", "message": err}), 400
     try:
         router = AStarRouter(graph=G, node_database=node_database)
-        result = router.find_path(start, end, weights)
-        if result is None:
-            return jsonify({
-                "status": "error",
-                "message": "No path found between these two points."
-            }), 404
-
-        result["weights"] = weights
-        response = build_route_response(result, "A* Search")
-        return jsonify(response), 200
-
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
-
-
-@api_bp.route("/route/bidirectional", methods=["POST"])
-def bidirectional_route():
-    start, end, weights, err = parse_route_request()
-    if err:
-        return jsonify({"status": "error", "message": err}), 400
-
-    try:
-        router = BidirectionalBFSRouter(graph=G, node_database=node_database)
-        result = router.find_path(start, end, weights)
-        if result is None:
-            return jsonify({
-                "status": "error",
-                "message": "No path found between these two points."
-            }), 404
-
-        result["weights"] = weights
-        response = build_route_response(result, "Bidirectional BFS")
-
-        meeting_id = result.get("meeting_node")
-        response["meta"]["meeting_node"] = meeting_id
-        response["meta"]["meeting_name"] = (
-            node_database.get(meeting_id, {}).get("name", "Unknown")
-            if meeting_id is not None else None
-        )
-
-        return jsonify(response), 200
-
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
-
+        result = router.find_path(s, e, w)
+        if not result: return jsonify({"status":"error","message":"No path found"}), 404
+        result["weights"] = w
+        return jsonify(build_route_response(result, "A* Search")), 200
+    except Exception as ex: return jsonify({"status":"error","message":str(ex)}), 500
 
 @api_bp.route("/route/dijkstra", methods=["POST"])
 def dijkstra_route():
-    start, end, weights, err = parse_route_request()
-    if err:
-        return jsonify({"status": "error", "message": err}), 400
-
+    s, e, w, err = parse_route_request()
+    if err: return jsonify({"status": "error", "message": err}), 400
     try:
         router = DijkstraRouter(graph=G, node_database=node_database)
-        result = router.find_path(start, end, weights)
-        if result is None:
-            return jsonify({
-                "status": "error",
-                "message": "No path found between these two points."
-            }), 404
+        result = router.find_path(s, e, w)
+        if not result: return jsonify({"status":"error","message":"No path found"}), 404
+        result["weights"] = w
+        return jsonify(build_route_response(result, "Dijkstra")), 200
+    except Exception as ex: return jsonify({"status":"error","message":str(ex)}), 500
 
-        result["weights"] = weights
-        response = build_route_response(result, "Dijkstra")
-        return jsonify(response), 200
-
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
-
-
-@api_bp.route("/health", methods=["GET"])
-def health():
-    if G is None:
-        return jsonify({"status": "error", "message": "Graph not loaded"}), 500
-    
-    sample_nodes = []
-    if node_database:
-        for nid, data in list(node_database.items())[:3]:
-            sample_nodes.append({"id": nid, **data})
-    
-    return jsonify({
-        "status": "ok",
-        "nodes": G.number_of_nodes() if G else 0,
-        "edges": G.number_of_edges() if G else 0,
-        "algorithms": ["A* Search", "Bidirectional BFS", "Dijkstra"],
-        "sample_nodes": sample_nodes
-    }), 200
-
+@api_bp.route("/route/bidirectional", methods=["POST"])
+def bidirectional_route():
+    s, e, w, err = parse_route_request()
+    if err: return jsonify({"status": "error", "message": err}), 400
+    try:
+        router = BidirectionalRouter(graph=G, node_database=node_database)
+        result = router.find_path(s, e, w)
+        if not result: return jsonify({"status":"error","message":"No path found"}), 404
+        result["weights"] = w
+        return jsonify(build_route_response(result, "Bidirectional Dijkstra")), 200
+    except Exception as ex: return jsonify({"status":"error","message":str(ex)}), 500
 
 @api_bp.route("/nodes", methods=["GET"])
-def list_nodes():
-    if not node_database:
-        return jsonify({"status": "ok", "nodes": []}), 200
-
-    nodes = [
-        {
-            "id": nid,
-            "name": data.get("name", f"Node {nid}"),
-            "lat": data.get("lat", 0.0),
-            "lon": data.get("lon", 0.0),
-            "mode": data.get("mode", "Walk"),
-        }
-        for nid, data in node_database.items()
-    ]
-    return jsonify({"status": "ok", "nodes": nodes}), 200
+def get_nodes():
+    if not node_database: return jsonify({"status": "error", "message": "Nodes not loaded"}), 500
+    return jsonify({"status": "success", "nodes": [{"id": nid, "name": d.get("name"), "lat": d.get("lat"), "lon": d.get("lon"), "mode": d.get("mode")} for nid, d in node_database.items()]}), 200
