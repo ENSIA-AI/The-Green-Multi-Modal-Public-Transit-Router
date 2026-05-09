@@ -110,3 +110,32 @@ class TestBidirectionalBFS:
         assert result is not None
         assert result["nodes"] == [0, 1]
         assert len(result["edges"]) == 1
+
+    def test_weighted_cost_not_hop_count(self):
+        G = nx.MultiDiGraph()
+        node_db = {
+            0: {"lat": 36.7, "lon": 3.0, "name": "A"},
+            1: {"lat": 36.7, "lon": 3.05, "name": "B"},
+            2: {"lat": 36.7, "lon": 3.02, "name": "C"},
+            3: {"lat": 36.7, "lon": 3.03, "name": "E"},
+            4: {"lat": 36.7, "lon": 3.1, "name": "D"},
+        }
+
+        # 2-hop fast but expensive/high-emission path: A -> B -> D
+        G.add_edge(0, 1, mode="Bus", time=2.0, price=80.0, co2=1.0)
+        G.add_edge(1, 4, mode="Bus", time=2.0, price=80.0, co2=1.0)
+
+        # 3-hop slower but cheap/clean path: A -> C -> E -> D
+        G.add_edge(0, 2, mode="Tram", time=4.0, price=10.0, co2=0.1)
+        G.add_edge(2, 3, mode="Tram", time=4.0, price=10.0, co2=0.1)
+        G.add_edge(3, 4, mode="Tram", time=4.0, price=10.0, co2=0.1)
+
+        router = BidirectionalBFSRouter(graph=G, node_database=node_db)
+
+        fastest = router.find_path(0, 4, {"time": 1.0, "price": 0.0, "co2": 0.0})
+        cheapest = router.find_path(0, 4, {"time": 0.0, "price": 1.0, "co2": 0.0})
+
+        assert fastest is not None
+        assert cheapest is not None
+        assert fastest["nodes"] == [0, 1, 4]
+        assert cheapest["nodes"] == [0, 2, 3, 4]

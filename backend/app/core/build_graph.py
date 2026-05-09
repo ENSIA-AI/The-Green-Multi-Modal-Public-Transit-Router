@@ -43,12 +43,12 @@ MODE_SPEEDS_KMH = {
     "train": 40.0,
     "metro": 40.0,
 }
-CO2_KG_PER_KM = {
+CO2_GRAMS_PER_KM = {
     "walk": 0.000,
-    "bus": 0.089,
-    "tram": 0.035,
-    "train": 0.020,
-    "metro": 0.020,
+    "bus": 89.0,
+    "tram": 35.0,
+    "train": 20.0,
+    "metro": 20.0,
 }
 
 VIRTUAL_WAIT_OFFSET = 50000
@@ -58,8 +58,16 @@ def _parse_node_id(node_str):
     if pd.isna(node_str):
         return None
     s = str(node_str).strip()
-    if s.startswith("N"):
-        return int(s[1:])
+    # Keep consistent with app.core.graph_loader._parse_node_id
+    prefix_offsets = {
+        "N": 0,
+        "I": 1000,
+        "T": 2000,
+    }
+    if len(s) >= 2 and s[0].isalpha() and s[1:].isdigit():
+        p = s[0].upper()
+        if p in prefix_offsets:
+            return prefix_offsets[p] + int(s[1:])
     try:
         return int(s)
     except:
@@ -131,7 +139,7 @@ def build_graph(nodes_csv_path, edges_csv_path):
             time_val = (distance_km / speed) * 60.0
 
         if distance_km > 0 and co2_val == 0:
-            co2_per_km = CO2_KG_PER_KM.get(mode.lower(), 0.089)
+            co2_per_km = CO2_GRAMS_PER_KM.get(mode.lower(), 89.0)
             co2_val = distance_km * co2_per_km
 
         graph.add_edge(

@@ -35,12 +35,13 @@ MODE_SPEEDS_KMH = {
     "metro": 40.0,
 }
 
-CO2_KG_PER_KM = {
+# CO2 intensity per km in grams.
+CO2_GRAMS_PER_KM = {
     "walk": 0.000,
-    "bus": 0.089,
-    "tram": 0.035,
-    "train": 0.020,
-    "metro": 0.020,
+    "bus": 89.0,
+    "tram": 35.0,
+    "train": 20.0,
+    "metro": 20.0,
 }
 
 DEFAULT_WEIGHTS = {
@@ -50,6 +51,13 @@ DEFAULT_WEIGHTS = {
 }
 
 MAX_SPEED_KMH = 40.0
+
+# Normalization factors to bring different metrics (time, price, co2) to a comparable scale.
+# These represent the value of one "utility unit" in raw units.
+# 1 utility unit = 1 minute = 10 DZD = 20 g CO2
+NORM_TIME = 1.0
+NORM_PRICE = 10.0
+NORM_CO2 = 20.0
 
 API_HOST = "0.0.0.0"
 API_PORT = 5000

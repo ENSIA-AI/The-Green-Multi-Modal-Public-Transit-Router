@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 
 const Landing = () => {
   const navigate = useNavigate();
@@ -39,17 +39,25 @@ const Landing = () => {
               Find optimal routes combining multiple transportation modes while minimizing your carbon footprint.
             </p>
 
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => navigate("/router")}
-              className="inline-flex items-center gap-2 sm:gap-3 px-6 sm:px-8 py-3 sm:py-4 rounded-xl sm:rounded-2xl bg-gradient-to-r from-green-500 to-emerald-600 text-white font-semibold text-base sm:text-lg shadow-2xl shadow-green-500/30 hover:shadow-green-500/50 transition-all"
-            >
-              <span>Get Started</span>
-              <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </motion.button>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => navigate("/router")}
+                className="inline-flex items-center gap-2 sm:gap-3 px-6 sm:px-8 py-3 sm:py-4 rounded-xl sm:rounded-2xl bg-gradient-to-r from-green-500 to-emerald-600 text-white font-semibold text-base sm:text-lg shadow-2xl shadow-green-500/30 hover:shadow-green-500/50 transition-all"
+              >
+                <span>Get Started</span>
+                <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                </svg>
+              </motion.button>
+              <Link
+                to="/heuristic-benchmark"
+                className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 sm:py-4 rounded-xl sm:rounded-2xl border border-teal-500/50 text-teal-300 font-medium text-sm sm:text-base hover:bg-teal-500/10 transition-colors"
+              >
+                A* heuristic benchmark
+              </Link>
+            </div>
           </div>
 
           <motion.div

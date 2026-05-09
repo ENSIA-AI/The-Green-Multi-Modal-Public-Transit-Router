@@ -1,4 +1,11 @@
-import { fetchAStarRoute, fetchBidirectionalRoute, fetchDijkstraRoute, fetchAllAlgorithms } from "../api/routingApi";
+import {
+  fetchAStarRoute,
+  fetchBidirectionalRoute,
+  fetchBidirectionalBfsRoute,
+  fetchBidirectionalDijkstraRoute,
+  fetchDijkstraRoute,
+  fetchAllAlgorithms
+} from "../api/routingApi";
 import { useRouteContext } from "../context/RouteContext";
 
 export const useRoute = () => {
@@ -25,8 +32,12 @@ export const useRoute = () => {
     let result;
     if (algo === "astar") {
       result = await fetchAStarRoute({ start, end, weights: w });
-    } else if (algo === "bidirectional") {
+    } else if (algo === "bidir_astar") {
       result = await fetchBidirectionalRoute({ start, end, weights: w });
+    } else if (algo === "bidir_bfs") {
+      result = await fetchBidirectionalBfsRoute({ start, end, weights: w });
+    } else if (algo === "bidir_dijkstra") {
+      result = await fetchBidirectionalDijkstraRoute({ start, end, weights: w });
     } else {
       result = await fetchDijkstraRoute({ start, end, weights: w });
     }
@@ -49,7 +60,7 @@ export const useRoute = () => {
       if (algo === "astar") {
         setRouteAstar(routeSteps);
         setAstarMeta(meta);
-      } else if (algo === "bidirectional") {
+      } else if (algo === "bidir_astar" || algo === "bidir_bfs" || algo === "bidir_dijkstra") {
         setRouteBi(routeSteps);
         setBiMeta(meta);
       } else {

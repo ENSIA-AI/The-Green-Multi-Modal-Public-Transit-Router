@@ -24,7 +24,6 @@ for weights in tests:
         total_time = sum(e[2].get('time', 0) for e in edges)
         total_price = sum(e[2].get('price', 0) for e in edges)
         total_co2 = sum(e[2].get('co2', 0) for e in edges)
-        total_walk_dist = sum(float(e[2].get('distance_km', 0)) for e in edges if e[2].get('mode', '').lower() == 'walk')
         
         weighted_cost = (
             weights['time'] * total_time +
@@ -38,8 +37,6 @@ for weights in tests:
         print(f"  Total time: {total_time:.2f} mins")
         print(f"  Total price: {total_price:.2f} DZD")
         print(f"  Total CO2: {total_co2:.2f} g")
-        print(f"  Total walk dist: {total_walk_dist:.3f} km")
-        print(f"  Max walk edge: {max((float(e[2].get('distance_km', 0)) for e in edges if e[2].get('mode', '').lower() == 'walk'), default=0):.3f} km")
         print(f"  Weighted cost: {weighted_cost:.4f}")
         print()
     else:

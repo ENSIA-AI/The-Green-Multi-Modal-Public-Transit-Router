@@ -4,21 +4,10 @@ import { useRouteContext } from "../../context/RouteContext";
 import { Icon } from "leaflet";
 
 const MODE_COLORS = {
-  walk: "#6B7280",     // Gray - Walking
-  bus: "#F97316",      // Orange - Bus
-  metro: "#1E3A8A",    // Dark Blue - Metro
-  train: "#1E3A8A",   // Dark Blue - Metro Train
-  tram: "#1E3A8A",    // Dark Blue - Tram
-  Walk: "#6B7280",
-  Bus: "#F97316",
-  Metro: "#1E3A8A",
-  Train: "#1E3A8A",
-  Tram: "#1E3A8A",
-};
-
-const getModeColor = (mode) => {
-  if (!mode) return "#6B7280";
-  return MODE_COLORS[mode] || MODE_COLORS[mode.toLowerCase()] || "#6B7280";
+  Walk: "#94A3B8",
+  Bus: "#F59E0B",
+  Tram: "#10B981",
+  Train: "#3B82F6",
 };
 
 const startIcon = new Icon({
@@ -47,36 +36,49 @@ const FitBounds = ({ positions }) => {
   return null;
 };
 
-const RoutePolylines = ({ route, showMarkers = true }) => {
+const RoutePolylines = ({ route, showMarkers = true, polylineColor = null, polylineOpacity = null, polylineWeight = null }) => {
   if (!route || route.length < 2) return null;
 
   const allPositions = [];
   const segments = [];
 
+  const toLatLngPairs = (geom) => {
+    if (!geom || !Array.isArray(geom) || geom.length === 0) return null;
+    const pts = geom
+      .map((coord) => {
+        if (Array.isArray(coord) && coord.length >= 2) return [coord[0], coord[1]];
+        if (coord && typeof coord === "object" && "lat" in coord && "lon" in coord) return [coord.lat, coord.lon];
+        return null;
+      })
+      .filter(Boolean);
+    return pts.length ? pts : null;
+  };
+
+  const samePoint = (a, b) => {
+    if (!a || !b) return false;
+    const eps = 1e-10;
+    return Math.abs(a[0] - b[0]) < eps && Math.abs(a[1] - b[1]) < eps;
+  };
+
   for (let i = 0; i < route.length - 1; i++) {
     const currentStep = route[i];
     const nextStep = route[i + 1];
     const mode = nextStep.mode || currentStep.mode || "Walk";
-    const modeColor = getModeColor(mode);
+    const modeColor = MODE_COLORS[mode] || "#94A3B8";
 
     let segmentPositions = [];
-    
-    if (currentStep.geometry && Array.isArray(currentStep.geometry) && currentStep.geometry.length > 0) {
-      segmentPositions = currentStep.geometry.map(coord => {
-        if (Array.isArray(coord)) {
-          return [coord[0], coord[1]];
-        }
-        return [coord.lat, coord.lon];
-      });
-      
-      if (nextStep.lat && nextStep.lon) {
-        segmentPositions.push([nextStep.lat, nextStep.lon]);
-      }
-    } else if (currentStep.lat && currentStep.lon && nextStep.lat && nextStep.lon) {
-      segmentPositions = [
-        [currentStep.lat, currentStep.lon],
-        [nextStep.lat, nextStep.lon]
-      ];
+
+    // Backend stores the edge geometry on the *destination* step (nextStep).
+    const edgeGeom = toLatLngPairs(nextStep.geometry) || toLatLngPairs(currentStep.geometry);
+    const currLL = currentStep.lat && currentStep.lon ? [currentStep.lat, currentStep.lon] : null;
+    const nextLL = nextStep.lat && nextStep.lon ? [nextStep.lat, nextStep.lon] : null;
+
+    if (edgeGeom && edgeGeom.length >= 2) {
+      segmentPositions = [...edgeGeom];
+      if (currLL && !samePoint(segmentPositions[0], currLL)) segmentPositions.unshift(currLL);
+      if (nextLL && !samePoint(segmentPositions[segmentPositions.length - 1], nextLL)) segmentPositions.push(nextLL);
+    } else if (currLL && nextLL) {
+      segmentPositions = [currLL, nextLL];
     }
 
     if (segmentPositions.length >= 2) {
@@ -84,7 +86,7 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
       segments.push({
         positions: segmentPositions,
         mode: mode,
-        color: modeColor
+        color: polylineColor || modeColor
       });
     } else if (currentStep.lat && currentStep.lon && nextStep.lat && nextStep.lon) {
       const directPositions = [
@@ -95,7 +97,7 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
       segments.push({
         positions: directPositions,
         mode: mode,
-        color: modeColor
+        color: polylineColor || modeColor
       });
     }
   }
@@ -142,8 +144,8 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
           positions={segment.positions}
           pathOptions={{
             color: segment.color,
-            weight: 6,
-            opacity: 0.9,
+            weight: polylineWeight ?? 6,
+            opacity: polylineOpacity ?? 0.9,
             lineCap: "round",
             lineJoin: "round",
           }}
@@ -154,4 +156,4 @@ const RoutePolylines = ({ route, showMarkers = true }) => {
 };
 
 export default RoutePolylines;
-export { MODE_COLORS, getModeColor };
+export { MODE_COLORS };

@@ -1,17 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import { Icon } from "leaflet";
 import { useRouteContext } from "../context/RouteContext";
 import { useRoute } from "../hooks/useRoute";
 import { fetchNodes } from "../api/routingApi";
-import RoutePolylines, { MODE_COLORS, getModeColor } from "../components/Map/RouteLayer";
+import RoutePolylines, { MODE_COLORS } from "../components/Map/RouteLayer";
 import { WeightSliders } from "../components/Controls/WeightSliders";
 import "leaflet/dist/leaflet.css";
 
 const ALGORITHMS = [
   { id: "astar", name: "A* Search", color: "#3B82F6", icon: "⚡" },
-  { id: "bidirectional", name: "Bidirectional BFS", color: "#8B5CF6", icon: "↔" },
+  { id: "bidir_astar", name: "Bi-A*", color: "#8B5CF6", icon: "↔" },
+  { id: "bidir_bfs", name: "Bi-BFS", color: "#A855F7", icon: "↔" },
+  { id: "bidir_dijkstra", name: "Bi-Dijkstra", color: "#7C3AED", icon: "↔" },
   { id: "dijkstra", name: "Dijkstra", color: "#F59E0B", icon: "◎" },
 ];
 
@@ -35,6 +37,7 @@ const RoutePage = () => {
     route, 
     loading, 
     error, 
+    setError,
     startNode, 
     setStartNode, 
     endNode, 
@@ -66,6 +69,23 @@ const RoutePage = () => {
     loadNodes();
   }, []);
 
+  const nodeIdSet = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes]);
+  const startValid = startNode != null && nodeIdSet.has(startNode);
+  const endValid = endNode != null && nodeIdSet.has(endNode);
+
+  // Auto-clear stale selections (e.g. from previous dataset/session)
+  useEffect(() => {
+    if (nodes.length === 0) return;
+    if (startNode != null && !nodeIdSet.has(startNode)) {
+      setStartNode(null);
+      setError(`Previously selected start node (${startNode}) is no longer available. Please reselect.`);
+    }
+    if (endNode != null && !nodeIdSet.has(endNode)) {
+      setEndNode(null);
+      setError(`Previously selected destination node (${endNode}) is no longer available. Please reselect.`);
+    }
+  }, [nodes, nodeIdSet, startNode, endNode, setStartNode, setEndNode, setError]);
+
   useEffect(() => {
     if (route && route.length > 0) {
       setShowResults(true);
@@ -74,7 +94,14 @@ const RoutePage = () => {
 
   const handleFindRoute = async (e) => {
     e.preventDefault();
-    if (!startNode || !endNode) return;
+    if (!startNode || !endNode) {
+      setError("Please select both start and destination.");
+      return;
+    }
+    if (!startValid || !endValid) {
+      setError("Selected node is no longer available in current graph. Please reselect.");
+      return;
+    }
     setShowResults(false);
     await findRoute({ start: startNode, end: endNode });
   };
@@ -83,7 +110,7 @@ const RoutePage = () => {
 
   const getMeta = () => {
     if (algorithm === "astar") return astarMeta;
-    if (algorithm === "bidirectional") return biMeta;
+    if (algorithm === "bidir_astar" || algorithm === "bidir_bfs" || algorithm === "bidir_dijkstra") return biMeta;
     if (algorithm === "dijkstra") return dijkstraMeta;
     return null;
   };
@@ -91,6 +118,15 @@ const RoutePage = () => {
   const getMetrics = () => {
     const meta = getMeta();
     return meta?.metrics || {};
+  };
+
+  const getWalkedKm = () => {
+    if (!route || route.length === 0) return 0;
+    return route.reduce((acc, step) => {
+      if (step?.mode !== "Walk") return acc;
+      const d = Number(step?.distance_km || 0);
+      return acc + (Number.isFinite(d) ? d : 0);
+    }, 0);
   };
 
   const getNodeInfo = (nodeId) => {
@@ -183,7 +219,7 @@ const RoutePage = () => {
 
             <button
               type="submit"
-              disabled={loading || !startNode || !endNode}
+              disabled={loading || !startNode || !endNode || !startValid || !endValid}
               className="w-full px-4 sm:px-6 py-3 sm:py-4 rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white font-semibold shadow-lg shadow-green-500/30 hover:shadow-green-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm sm:text-base"
             >
               {loading ? "Searching..." : "Find Route"}
@@ -210,6 +246,11 @@ const RoutePage = () => {
                       </span>
                     )}
                   </div>
+                  {getMeta()?.walk_cap_relaxed && (
+                    <div className="mb-3 px-2.5 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                      ⚠ Walking cap ({getMeta()?.walk_cap_km ?? 1} km) was violated as fallback to avoid no-route.
+                    </div>
+                  )}
                   
                   <div className="grid grid-cols-3 gap-2 sm:gap-3">
                     <div className="text-center p-2 sm:p-3 rounded-lg bg-slate-700/30">
@@ -225,27 +266,10 @@ const RoutePage = () => {
                       <div className="text-xs text-slate-400">g CO₂</div>
                     </div>
                   </div>
-                  
-                  {getMetrics().mode_distances && Object.keys(getMetrics().mode_distances).length > 0 && (
-                    <div className="p-3 sm:p-4 rounded-xl bg-slate-800/50 border border-slate-700">
-                      <div className="text-sm font-medium text-slate-400 mb-2">Distance by Mode</div>
-                      <div className="flex flex-wrap gap-2">
-                        {Object.entries(getMetrics().mode_distances).map(([mode, dist]) => (
-                          <div 
-                            key={mode} 
-                            className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-700/50"
-                          >
-                            <div 
-                              className="w-2 h-2 rounded-full" 
-                              style={{ backgroundColor: getModeColor(mode) }}
-                            />
-                            <span className="text-xs text-slate-300 capitalize">{mode}</span>
-                            <span className="text-xs font-medium text-white">{dist.toFixed(1)}km</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+
+                  <div className="mt-3 text-xs text-slate-300">
+                    Walked: <span className="font-semibold text-white">{getWalkedKm().toFixed(2)} km</span>
+                  </div>
                 </div>
 
                 <div className="p-3 sm:p-4 rounded-xl bg-slate-800/50 border border-slate-700">
