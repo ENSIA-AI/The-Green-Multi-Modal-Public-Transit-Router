@@ -206,8 +206,8 @@ pdf.h2("5.2  Limitations")
 pdf.set_font("Times", "", 11)
 pdf.set_x(M + 6)
 pdf.multi_cell(0, LH,
-    "- Static Model: The system uses average travel times and flat fares, ignoring dynamic GTFS "
-    "timetables and real-time crowding.\n\n"
+    "- Static Model: The system uses average travel times and a hybrid boarding/per-station "
+    "pricing model, ignoring dynamic GTFS timetables and real-time crowding.\n\n"
     "- Heuristic Scope: Admissible lower bounds for price and CO2 are fundamentally difficult "
     "to construct (e.g., minimum remaining CO2 is zero due to walking). Without them, A* "
     "degrades to Dijkstra on price/CO2-focused queries.\n\n"

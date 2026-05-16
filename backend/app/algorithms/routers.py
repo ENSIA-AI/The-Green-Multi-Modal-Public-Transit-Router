@@ -59,7 +59,12 @@ def _normalize_weights(weights):
 
 
 def _edge_cost(edge_data, w_time, w_price, w_co2, is_transfer=True, wait_time=0.0):
-    edge_price = float(edge_data.get("price", 0.0)) if is_transfer else 0.0
+    mode = str(edge_data.get("mode", "Walk")).strip().capitalize()
+    if mode == "Train":
+        edge_price = 20.0 if is_transfer else 0.0
+        edge_price += 5.0
+    else:
+        edge_price = float(edge_data.get("price", 0.0)) if is_transfer else 0.0
     edge_time = float(edge_data.get("time", 0.0)) + wait_time
     return (
         w_time * (edge_time / DEFAULT_SCALES["time"])
@@ -231,7 +236,11 @@ def route_to_json(result, node_database):
         
         # Charge fare only when boarding or for each bus segment
         raw_price = float(ed.get("price", 0.0))
-        edge_price = raw_price if (is_boarding or mode == "Bus") else 0.0
+        if mode == "Train":
+            edge_price = 20.0 if is_boarding else 0.0
+            edge_price += 5.0
+        else:
+            edge_price = raw_price if (is_boarding or mode == "Bus") else 0.0
         
         # Update Totals
         total_time += edge_time + wait_time

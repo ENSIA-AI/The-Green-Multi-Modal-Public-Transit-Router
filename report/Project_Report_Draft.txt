@@ -112,7 +112,7 @@ The empirical results strongly confirm that heuristic-guided single-source algor
 While the Bidirectional BFS algorithm demonstrated the lowest median execution time (2.45ms), its mean execution time spiked to over 41ms. This indicates that while BFS is highly efficient for topologically shallow local hops, its lack of heuristic guidance causes it to thrash unpredictably on complex, cross-city routes.
 
 Limitations and Future Work:
-A notable limitation of the current approach is the reliance on a static, pre-compiled graph that assumes a flat-fare transfer model and constant frequency-based waiting times. Real-world transit systems are inherently dynamic. Future improvements should involve upgrading the network architecture to a Time-Dependent Graph, allowing the router to parse live GTFS real-time schedule data. This evolution would require transitioning to dynamic algorithms capable of handling fluctuating edge costs based on exact arrival times at transfer nodes.
+A notable limitation of the current approach is the reliance on a static, pre-compiled graph that assumes a hybrid boarding/per-station pricing model and constant frequency-based waiting times. Real-world transit systems are inherently dynamic. Future improvements should involve upgrading the network architecture to a Time-Dependent Graph, allowing the router to parse live GTFS real-time schedule data. This evolution would require transitioning to dynamic algorithms capable of handling fluctuating edge costs based on exact arrival times at transfer nodes.
 
 ================================================================================
 CONCLUSION

@@ -395,8 +395,13 @@ def astar_route():
             # More robust price extraction
             raw_money = float(edge_data.get("price") or edge_data.get("money") or edge_data.get("cost") or 0)
             
-            # Apply the bus fare rule
-            seg_money = raw_money if (mode != prev_mode or mode == "bus") else 0.0
+            # Apply the special pricing rules
+            if mode == "train":
+                seg_money = 20.0 if (mode != prev_mode) else 0.0
+                seg_money += 5.0
+            else:
+                seg_money = raw_money if (mode != prev_mode or mode == "bus") else 0.0
+            
             prev_mode = mode
             
             seg_co2 = float(edge_data.get("co2", 0))

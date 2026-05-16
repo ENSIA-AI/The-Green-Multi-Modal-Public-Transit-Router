@@ -203,7 +203,8 @@ pdf.italic(
 )
 pdf.p(
     "Fare p_uv is charged only on the first edge of a new boarding event (flat per-ride "
-    "pricing model). A wait-time penalty -- equal to half the expected headway for the "
+    "model), with a special exception for Trains which charge a 20 DZD base fare plus 5 DZD "
+    "per station traversed. A wait-time penalty -- equal to half the expected headway for the "
     "boarded mode -- is added to t_uv at transfer edges. The goal is to find a path "
     "minimising the sum of edge costs subject to a cumulative walking constraint of 1,000 m."
 )
