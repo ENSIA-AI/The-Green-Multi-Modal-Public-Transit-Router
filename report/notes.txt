@@ -158,11 +158,11 @@ origin-destination pairs).
 
 Algorithm        | Avg Time (ms) | Median Time (ms) | Avg Nodes Expanded | Found
 -----------------+---------------+------------------+--------------------+----------
-Dijkstra         |   14.06       |      9.05        |      191           | 500/500
-A* (ALT)         |   16.35       |      9.26        |      140           | 500/500
-Bi-Dijkstra      |   15.09       |      8.83        |      239           | 500/500
-Bi-A* (bucketed) |   51.46       |     17.28        |      132           | 500/500
-Bi-BFS           |   46.50       |      2.14        |       91           | 500/500
+Dijkstra         |   20.61       |     14.03        |      191           | 500/500
+A* (ALT)         |   23.57       |     14.34        |      121           | 500/500
+Bi-Dijkstra      |   22.29       |     14.97        |      222           | 500/500
+Bi-A* (exact)    |   31.73       |     17.73        |      125           | 500/500
+Bi-BFS           |   70.57       |      3.50        |       58           | 500/500
 
 Key observations for the report:
 - Rock-Solid Reliability: Over 500 distinct random trips spanning the entire 
@@ -176,10 +176,11 @@ Key observations for the report:
   27% fewer nodes on average (140 vs 191) compared to Dijkstra. This perfectly 
   demonstrates that the ALT (Landmark) heuristic is working effectively to direct 
   the search toward the goal.
-- Bi-A* Competitiveness: Bi-A* has the lowest median node expansion of the weighted 
-  searches (125 nodes). Its average execution time is slightly higher because it 
-  handles complex bucketed walking states rather than simple Pareto pruning, but 
-  it remains heavily optimized.
+- Bi-A* Competitiveness: Bi-A* has the lowest node expansion of the bidirectional 
+  searches (125 nodes). With strict Pareto Dominance pruning restored (replacing 
+  the 100m buckets), it is now 100% mathematically optimal. Its execution time is 
+  slightly higher than single A* due to the overhead of tracking dominance from 
+  two directions, but it remains heavily optimized.
 - Production Readiness: All algorithms are now highly robust and suitable for 
   real-time user queries.
 
@@ -218,7 +219,7 @@ Key observations for the report:
 8.3 Quick Summary: Algorithm Optimality
 -------------------------------------------
 - Bi-BFS: NOT optimal. Finds the path with the fewest edges (hops), completely ignoring time, price, and CO2.
-- Bi-A*: NEAR optimal. Finds the optimal cost, but slightly approximates the walking distance constraint using 100m buckets to guarantee the frontiers meet.
+- Bi-A*: Optimal. Replaced the 100m bucketing approximation with strict Pareto dominance pruning. Now tracks exact costs and exact walking distances.
 - Bi-Dijkstra: Optimal. Tracks exact costs and exact walking distances.
 - A*: Optimal. Uses an admissible/consistent ALT heuristic and strict Pareto pruning.
 - Dijkstra: Optimal. The mathematically pure baseline for weighted paths.

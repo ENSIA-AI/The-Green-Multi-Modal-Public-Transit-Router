@@ -448,12 +448,6 @@ class BidirectionalAStarRouter(BaseRouter):
                 return 0
             return int(round(dist_km * 1000.0))
 
-        # Discretize walking into 100m buckets to prevent state explosion
-        # while still allowing bidirectional frontiers to meet.
-        WALK_BUCKET = 100
-        def _bucket(walked_m):
-            return (walked_m // WALK_BUCKET) * WALK_BUCKET
-
         def _h_fwd(node_id: int) -> float:
             return _heuristic_cost(
                 node_id=node_id,
@@ -472,7 +466,6 @@ class BidirectionalAStarRouter(BaseRouter):
                 landmark_dists=self.landmark_dists,
             )
 
-        # States use bucketed walking: (node_id, walk_bucket, mode)
         start_state = (start, 0, "Walk")
         end_state = (end, 0, "Walk")
 
@@ -485,10 +478,6 @@ class BidirectionalAStarRouter(BaseRouter):
         next_bwd = {end_state: None}
         edge_fwd = {}
         edge_bwd = {}
-
-        # Track actual walked_m per state for walk-cap enforcement
-        actual_walk_fwd = {start_state: 0}
-        actual_walk_bwd = {end_state: 0}
 
         open_fwd = []
         open_bwd = []
@@ -509,6 +498,23 @@ class BidirectionalAStarRouter(BaseRouter):
         expanded_nodes = set()
         state_expansions = 0
 
+        # Pareto Dominance tracking
+        dom_fwd = defaultdict(list)
+        dom_bwd = defaultdict(list)
+
+        def _is_dominated(node, mode, d, w, dom_map):
+            for d_old, w_old in dom_map[(node, mode)]:
+                if d_old <= d + 1e-7 and w_old <= w:
+                    return True
+            return False
+
+        def _add_to_dom(node, mode, d, w, dom_map):
+            new_list = [(d, w)]
+            for d_old, w_old in dom_map[(node, mode)]:
+                if not (d <= d_old + 1e-7 and w <= w_old):
+                    new_list.append((d_old, w_old))
+            dom_map[(node, mode)] = new_list
+
         def _consider_meeting(fwd_state, bwd_state, total):
             nonlocal best_total, best_balance, meeting_state_fwd, meeting_state_bwd
             balance = abs(g_fwd[fwd_state] - g_bwd[bwd_state])
@@ -519,11 +525,6 @@ class BidirectionalAStarRouter(BaseRouter):
                 meeting_state_bwd = bwd_state
 
         while open_fwd and open_bwd:
-            # Correct stopping condition for Bi-A*:
-            # Use minimum g-values (not f-values) to avoid double-counting heuristics.
-            # The f-value sum (f_fwd + f_bwd) includes h_fwd + h_bwd which overshoots
-            # the actual path cost. Instead, we check whether the cheapest unexplored
-            # g-cost in each direction already exceeds the best known path.
             min_g_fwd = g_fwd[open_fwd[0][2]]
             min_g_bwd = g_bwd[open_bwd[0][2]]
             if min_g_fwd + min_g_bwd >= best_total:
@@ -533,104 +534,101 @@ class BidirectionalAStarRouter(BaseRouter):
 
             if expand_forward:
                 _f, _t, current_state = heapq.heappop(open_fwd)
-                current, walk_bucket_fwd, current_mode_fwd = current_state
-                if current_state in settled_fwd:
+                current, walked_fwd, current_mode_fwd = current_state
+                current_g = g_fwd[current_state]
+
+                if current_state in settled_fwd or _is_dominated(current, current_mode_fwd, current_g, walked_fwd, dom_fwd):
                     continue
+
                 settled_fwd.add(current_state)
+                _add_to_dom(current, current_mode_fwd, current_g, walked_fwd, dom_fwd)
                 settled_fwd_by_node[current].append(current_state)
                 state_expansions += 1
                 expanded_nodes.add(current)
 
-                real_walk_fwd = actual_walk_fwd.get(current_state, walk_bucket_fwd)
-
-                # Meeting check with already-settled backward states at same node.
                 for bwd_state in settled_bwd_by_node.get(current, []):
-                    real_walk_bwd = actual_walk_bwd.get(bwd_state, bwd_state[1])
-                    if self.walk_cap_enabled and real_walk_fwd + real_walk_bwd > self.max_total_walk_m:
+                    if self.walk_cap_enabled and walked_fwd + bwd_state[1] > self.max_total_walk_m:
                         continue
-                    total = g_fwd[current_state] + g_bwd[bwd_state]
+                    total = current_g + g_bwd[bwd_state]
                     _consider_meeting(current_state, bwd_state, total)
 
                 for _, neighbor, _key, data in self.graph.out_edges(current, keys=True, data=True):
                     edge_mode = str(data.get("mode", "Walk")).strip().capitalize()
                     if edge_mode.lower() == "walk":
                         edge_mode = "Walk"
-                    walk_step = _walk_m(data)
-                    next_real_walk = real_walk_fwd + walk_step
-                    if self.walk_cap_enabled and next_real_walk > self.max_total_walk_m:
+                    
+                    next_walk = walked_fwd + _walk_m(data)
+                    if self.walk_cap_enabled and next_walk > self.max_total_walk_m:
                         continue
 
-                    neighbor_state = (neighbor, _bucket(next_real_walk), edge_mode)
+                    neighbor_state = (neighbor, next_walk, edge_mode)
                     is_transfer = (current_mode_fwd != edge_mode) or edge_mode == "Bus"
 
                     is_boarding = (current_mode_fwd != edge_mode) and edge_mode != "Walk"
                     wait_time = (MODE_FREQUENCIES.get(edge_mode.lower(), 0.0) / 2.0) if is_boarding else 0.0
 
-                    tentative = g_fwd[current_state] + _edge_cost(
+                    tentative = current_g + _edge_cost(
                         data, w_time, w_price, w_co2, is_transfer=is_transfer, wait_time=wait_time
                     )
                     if tentative < g_fwd[neighbor_state]:
                         g_fwd[neighbor_state] = tentative
-                        actual_walk_fwd[neighbor_state] = next_real_walk
                         prev_fwd[neighbor_state] = current_state
                         edge_fwd[neighbor_state] = dict(data)
                         fscore = tentative + _h_fwd(neighbor)
                         heapq.heappush(open_fwd, (fscore, next(tie), neighbor_state))
 
                         for bwd_state in settled_bwd_by_node.get(neighbor, []):
-                            real_bwd = actual_walk_bwd.get(bwd_state, bwd_state[1])
-                            if self.walk_cap_enabled and next_real_walk + real_bwd > self.max_total_walk_m:
+                            if self.walk_cap_enabled and next_walk + bwd_state[1] > self.max_total_walk_m:
                                 continue
                             total = tentative + g_bwd[bwd_state]
                             _consider_meeting(neighbor_state, bwd_state, total)
             else:
                 _f, _t, current_state = heapq.heappop(open_bwd)
-                current, walk_bucket_bwd, current_mode_bwd = current_state
-                if current_state in settled_bwd:
+                current, walked_bwd, current_mode_bwd = current_state
+                current_g = g_bwd[current_state]
+
+                if current_state in settled_bwd or _is_dominated(current, current_mode_bwd, current_g, walked_bwd, dom_bwd):
                     continue
+
                 settled_bwd.add(current_state)
+                _add_to_dom(current, current_mode_bwd, current_g, walked_bwd, dom_bwd)
                 settled_bwd_by_node[current].append(current_state)
                 state_expansions += 1
                 expanded_nodes.add(current)
 
-                real_walk_bwd = actual_walk_bwd.get(current_state, walk_bucket_bwd)
-
                 for fwd_state in settled_fwd_by_node.get(current, []):
-                    real_walk_fwd = actual_walk_fwd.get(fwd_state, fwd_state[1])
-                    if self.walk_cap_enabled and real_walk_bwd + real_walk_fwd > self.max_total_walk_m:
+                    if self.walk_cap_enabled and walked_bwd + fwd_state[1] > self.max_total_walk_m:
                         continue
-                    total = g_bwd[current_state] + g_fwd[fwd_state]
+                    total = current_g + g_fwd[fwd_state]
                     _consider_meeting(fwd_state, current_state, total)
 
                 for predecessor, _, _key, data in self.graph.in_edges(current, keys=True, data=True):
                     edge_mode = str(data.get("mode", "Walk")).strip().capitalize()
                     if edge_mode.lower() == "walk":
                         edge_mode = "Walk"
-                    walk_step = _walk_m(data)
-                    next_real_walk = real_walk_bwd + walk_step
-                    if self.walk_cap_enabled and next_real_walk > self.max_total_walk_m:
+                    
+                    next_walk = walked_bwd + _walk_m(data)
+                    if self.walk_cap_enabled and next_walk > self.max_total_walk_m:
                         continue
 
-                    pred_state = (predecessor, _bucket(next_real_walk), edge_mode)
+                    pred_state = (predecessor, next_walk, edge_mode)
                     is_transfer = (current_mode_bwd != edge_mode) or edge_mode == "Bus"
 
                     is_boarding = (current_mode_bwd != edge_mode) and edge_mode != "Walk"
                     wait_time = (MODE_FREQUENCIES.get(edge_mode.lower(), 0.0) / 2.0) if is_boarding else 0.0
 
-                    tentative = g_bwd[current_state] + _edge_cost(
+                    tentative = current_g + _edge_cost(
                         data, w_time, w_price, w_co2, is_transfer=is_transfer, wait_time=wait_time
                     )
                     if tentative < g_bwd[pred_state]:
                         g_bwd[pred_state] = tentative
-                        actual_walk_bwd[pred_state] = next_real_walk
                         next_bwd[pred_state] = current_state
                         edge_bwd[pred_state] = dict(data)
                         fscore = tentative + _h_bwd(predecessor)
                         heapq.heappush(open_bwd, (fscore, next(tie), pred_state))
 
                         for fwd_state in settled_fwd_by_node.get(predecessor, []):
-                            real_fwd = actual_walk_fwd.get(fwd_state, fwd_state[1])
-                            if self.walk_cap_enabled and next_real_walk + real_fwd > self.max_total_walk_m:
+                            if self.walk_cap_enabled and next_walk + fwd_state[1] > self.max_total_walk_m:
                                 continue
                             total = tentative + g_fwd[fwd_state]
                             _consider_meeting(fwd_state, pred_state, total)
