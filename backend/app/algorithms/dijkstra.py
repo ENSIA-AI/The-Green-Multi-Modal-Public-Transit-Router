@@ -51,13 +51,31 @@ class DijkstraRouter(BaseRouter):
         expanded_nodes = set()
         state_expansions = 0
 
+        # dominance_map[(node, mode)] = list of (dist, walked_m) Pareto-optimal states
+        dominance_map = defaultdict(list)
+
+        def _is_dominated(node, mode, d, w):
+            for d_old, w_old in dominance_map[(node, mode)]:
+                if d_old <= d + 1e-7 and w_old <= w:
+                    return True
+            return False
+
+        def _add_to_dominance(node, mode, d, w):
+            # Remove existing states dominated by the new one
+            new_list = [(d, w)]
+            for d_old, w_old in dominance_map[(node, mode)]:
+                if not (d <= d_old + 1e-7 and w <= w_old):
+                    new_list.append((d_old, w_old))
+            dominance_map[(node, mode)] = new_list
+
         while open_heap:
             current_dist, current_state = heapq.heappop(open_heap)
             current, walked_m, current_mode = current_state
 
-            if current_dist > dist[current_state]:
+            if current_dist > dist[current_state] or _is_dominated(current, current_mode, current_dist, walked_m):
                 continue
 
+            _add_to_dominance(current, current_mode, current_dist, walked_m)
             state_expansions += 1
             expanded_nodes.add(current)
 
@@ -85,7 +103,6 @@ class DijkstraRouter(BaseRouter):
                     "algorithm": "Dijkstra"
                 }
 
-
             for _, neighbor, _key, data in self.graph.out_edges(current, keys=True, data=True):
                 edge_mode = str(data.get("mode", "Walk")).strip().capitalize()
                 if edge_mode.lower() == "walk":
@@ -102,11 +119,16 @@ class DijkstraRouter(BaseRouter):
                 is_boarding = (current_mode != edge_mode) and edge_mode != "Walk"
                 wait_time = (MODE_FREQUENCIES.get(edge_mode.lower(), 0.0) / 2.0) if is_boarding else 0.0
                 
-                tentative = dist[current_state] + _edge_cost(
+                tentative = current_dist + _edge_cost(
                     data, w_time, w_price, w_co2,
                     is_transfer=is_transfer, wait_time=wait_time
                 )
+                
                 if tentative < dist[neighbor_state]:
+                    # Check dominance before even pushing to heap
+                    if _is_dominated(neighbor, edge_mode, tentative, next_walked_m):
+                        continue
+                        
                     came_from[neighbor_state] = current_state
                     came_from_edge[neighbor_state] = dict(data)
                     dist[neighbor_state] = tentative

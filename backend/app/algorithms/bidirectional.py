@@ -67,6 +67,23 @@ class BidirectionalDijkstraRouter(BaseRouter):
         meeting_state_bwd = None
         nodes_expanded = 0
 
+        # dominance_map[(node, mode, direction)] = list of (dist, walked_m)
+        dom_fwd = defaultdict(list)
+        dom_bwd = defaultdict(list)
+
+        def _is_dominated(node, mode, d, w, dom_map):
+            for d_old, w_old in dom_map[(node, mode)]:
+                if d_old <= d + 1e-7 and w_old <= w:
+                    return True
+            return False
+
+        def _add_to_dom(node, mode, d, w, dom_map):
+            new_list = [(d, w)]
+            for d_old, w_old in dom_map[(node, mode)]:
+                if not (d <= d_old + 1e-7 and w <= w_old):
+                    new_list.append((d_old, w_old))
+            dom_map[(node, mode)] = new_list
+
         def _consider_meeting(fwd_state, bwd_state, total):
             nonlocal best_total, best_balance, meeting_state_fwd, meeting_state_bwd
             balance = abs(dist_fwd[fwd_state] - dist_bwd[bwd_state])
@@ -85,9 +102,10 @@ class BidirectionalDijkstraRouter(BaseRouter):
             if expand_forward:
                 current_dist, current_state = heapq.heappop(pq_fwd)
                 current, walked_fwd, current_mode_fwd = current_state
-                if current_dist > dist_fwd[current_state] or current_state in settled_fwd:
+                if current_dist > dist_fwd[current_state] or current_state in settled_fwd or _is_dominated(current, current_mode_fwd, current_dist, walked_fwd, dom_fwd):
                     continue
                 settled_fwd.add(current_state)
+                _add_to_dom(current, current_mode_fwd, current_dist, walked_fwd, dom_fwd)
                 settled_fwd_by_node[current].append(current_state)
                 nodes_expanded += 1
 
@@ -127,9 +145,10 @@ class BidirectionalDijkstraRouter(BaseRouter):
             else:
                 current_dist, current_state = heapq.heappop(pq_bwd)
                 current, walked_bwd, current_mode_bwd = current_state
-                if current_dist > dist_bwd[current_state] or current_state in settled_bwd:
+                if current_dist > dist_bwd[current_state] or current_state in settled_bwd or _is_dominated(current, current_mode_bwd, current_dist, walked_bwd, dom_bwd):
                     continue
                 settled_bwd.add(current_state)
+                _add_to_dom(current, current_mode_bwd, current_dist, walked_bwd, dom_bwd)
                 settled_bwd_by_node[current].append(current_state)
                 nodes_expanded += 1
 
@@ -331,7 +350,7 @@ class BidirectionalBFSRouter(BaseRouter):
         if meeting_state_fwd is None or meeting_state_bwd is None:
             return None
 
-        # Reconstruct forward side
+        # Reconstruct forward half: start -> meeting_state_fwd
         fwd_states = []
         cur = meeting_state_fwd
         while cur is not None:
@@ -339,28 +358,36 @@ class BidirectionalBFSRouter(BaseRouter):
             cur = prev_fwd.get(cur)
         fwd_states.reverse()
 
-        # Reconstruct backward side (meeting -> end) using next_bwd starting at meeting_state_bwd
-        bwd_states = []
+        # Reconstruct backward half: meeting_state_bwd -> end
+        bwd_chain = []
         cur = meeting_state_bwd
         while cur is not None:
-            bwd_states.append(cur)
+            bwd_chain.append(cur)
             cur = next_bwd.get(cur)
-        bwd_states = bwd_states[1:]  # drop meeting node duplicate
 
-        full_states = fwd_states + bwd_states
-        full_nodes = [s[0] for s in full_states]
+        # Build the node list
+        fwd_nodes = [s[0] for s in fwd_states]
+        bwd_nodes = [s[0] for s in bwd_chain]
+        # bwd_chain[0] is the meeting node (same as fwd_states[-1]), so skip it
+        full_nodes = fwd_nodes + bwd_nodes[1:]
         if not full_nodes or full_nodes[0] != start or full_nodes[-1] != end:
             return None
 
+        # Build edges: forward half
         full_edges = []
-        for prev_state, next_state in zip(full_states, full_states[1:]):
-            if next_state in edge_fwd:
-                full_edges.append((prev_state[0], next_state[0], edge_fwd[next_state]))
-            else:
-                ed = edge_bwd.get(prev_state)
-                if ed is None:
-                    return None
-                full_edges.append((prev_state[0], next_state[0], ed))
+        for prev_s, next_s in zip(fwd_states, fwd_states[1:]):
+            ed = edge_fwd.get(next_s)
+            if ed is None:
+                return None
+            full_edges.append((prev_s[0], next_s[0], ed))
+
+        # Build edges: backward half (meeting -> end)
+        for prev_s, next_s in zip(bwd_chain, bwd_chain[1:]):
+            # edge_bwd[prev_s] stores the edge data for prev_s -> next_s
+            ed = edge_bwd.get(prev_s)
+            if ed is None:
+                return None
+            full_edges.append((prev_s[0], next_s[0], ed))
 
         return {
             "nodes": full_nodes,
@@ -421,6 +448,12 @@ class BidirectionalAStarRouter(BaseRouter):
                 return 0
             return int(round(dist_km * 1000.0))
 
+        # Discretize walking into 100m buckets to prevent state explosion
+        # while still allowing bidirectional frontiers to meet.
+        WALK_BUCKET = 100
+        def _bucket(walked_m):
+            return (walked_m // WALK_BUCKET) * WALK_BUCKET
+
         def _h_fwd(node_id: int) -> float:
             return _heuristic_cost(
                 node_id=node_id,
@@ -439,18 +472,23 @@ class BidirectionalAStarRouter(BaseRouter):
                 landmark_dists=self.landmark_dists,
             )
 
-        start_state = (start, 0, "Walk")  # (node_id, walked_meters, current_mode)
-        end_state = (end, 0, "Walk")        # (node_id, walked_meters, current_mode)
+        # States use bucketed walking: (node_id, walk_bucket, mode)
+        start_state = (start, 0, "Walk")
+        end_state = (end, 0, "Walk")
 
         g_fwd = defaultdict(lambda: float("inf"))
         g_bwd = defaultdict(lambda: float("inf"))
         g_fwd[start_state] = 0.0
         g_bwd[end_state] = 0.0
 
-        prev_fwd = {start_state: None}   # state -> previous state
-        next_bwd = {end_state: None}     # state -> next state toward end (in forward direction)
-        edge_fwd = {}                    # state -> edge_data
-        edge_bwd = {}                    # state -> edge_data (forward direction for reconstruction)
+        prev_fwd = {start_state: None}
+        next_bwd = {end_state: None}
+        edge_fwd = {}
+        edge_bwd = {}
+
+        # Track actual walked_m per state for walk-cap enforcement
+        actual_walk_fwd = {start_state: 0}
+        actual_walk_bwd = {end_state: 0}
 
         open_fwd = []
         open_bwd = []
@@ -481,16 +519,21 @@ class BidirectionalAStarRouter(BaseRouter):
                 meeting_state_bwd = bwd_state
 
         while open_fwd and open_bwd:
-            min_f_fwd = open_fwd[0][0]
-            min_f_bwd = open_bwd[0][0]
-            if min_f_fwd + min_f_bwd >= best_total:
+            # Correct stopping condition for Bi-A*:
+            # Use minimum g-values (not f-values) to avoid double-counting heuristics.
+            # The f-value sum (f_fwd + f_bwd) includes h_fwd + h_bwd which overshoots
+            # the actual path cost. Instead, we check whether the cheapest unexplored
+            # g-cost in each direction already exceeds the best known path.
+            min_g_fwd = g_fwd[open_fwd[0][2]]
+            min_g_bwd = g_bwd[open_bwd[0][2]]
+            if min_g_fwd + min_g_bwd >= best_total:
                 break
 
-            expand_forward = min_f_fwd <= min_f_bwd
+            expand_forward = open_fwd[0][0] <= open_bwd[0][0]
 
             if expand_forward:
                 _f, _t, current_state = heapq.heappop(open_fwd)
-                current, walked_fwd, current_mode_fwd = current_state
+                current, walk_bucket_fwd, current_mode_fwd = current_state
                 if current_state in settled_fwd:
                     continue
                 settled_fwd.add(current_state)
@@ -498,9 +541,12 @@ class BidirectionalAStarRouter(BaseRouter):
                 state_expansions += 1
                 expanded_nodes.add(current)
 
+                real_walk_fwd = actual_walk_fwd.get(current_state, walk_bucket_fwd)
+
                 # Meeting check with already-settled backward states at same node.
                 for bwd_state in settled_bwd_by_node.get(current, []):
-                    if self.walk_cap_enabled and walked_fwd + bwd_state[1] > self.max_total_walk_m:
+                    real_walk_bwd = actual_walk_bwd.get(bwd_state, bwd_state[1])
+                    if self.walk_cap_enabled and real_walk_fwd + real_walk_bwd > self.max_total_walk_m:
                         continue
                     total = g_fwd[current_state] + g_bwd[bwd_state]
                     _consider_meeting(current_state, bwd_state, total)
@@ -510,34 +556,36 @@ class BidirectionalAStarRouter(BaseRouter):
                     if edge_mode.lower() == "walk":
                         edge_mode = "Walk"
                     walk_step = _walk_m(data)
-                    next_walk = walked_fwd + walk_step
-                    if self.walk_cap_enabled and next_walk > self.max_total_walk_m:
+                    next_real_walk = real_walk_fwd + walk_step
+                    if self.walk_cap_enabled and next_real_walk > self.max_total_walk_m:
                         continue
 
-                    neighbor_state = (neighbor, next_walk, edge_mode)
+                    neighbor_state = (neighbor, _bucket(next_real_walk), edge_mode)
                     is_transfer = (current_mode_fwd != edge_mode) or edge_mode == "Bus"
-                    
+
                     is_boarding = (current_mode_fwd != edge_mode) and edge_mode != "Walk"
                     wait_time = (MODE_FREQUENCIES.get(edge_mode.lower(), 0.0) / 2.0) if is_boarding else 0.0
-                    
+
                     tentative = g_fwd[current_state] + _edge_cost(
                         data, w_time, w_price, w_co2, is_transfer=is_transfer, wait_time=wait_time
                     )
                     if tentative < g_fwd[neighbor_state]:
                         g_fwd[neighbor_state] = tentative
+                        actual_walk_fwd[neighbor_state] = next_real_walk
                         prev_fwd[neighbor_state] = current_state
                         edge_fwd[neighbor_state] = dict(data)
                         fscore = tentative + _h_fwd(neighbor)
                         heapq.heappush(open_fwd, (fscore, next(tie), neighbor_state))
 
                         for bwd_state in settled_bwd_by_node.get(neighbor, []):
-                            if self.walk_cap_enabled and next_walk + bwd_state[1] > self.max_total_walk_m:
+                            real_bwd = actual_walk_bwd.get(bwd_state, bwd_state[1])
+                            if self.walk_cap_enabled and next_real_walk + real_bwd > self.max_total_walk_m:
                                 continue
                             total = tentative + g_bwd[bwd_state]
                             _consider_meeting(neighbor_state, bwd_state, total)
             else:
                 _f, _t, current_state = heapq.heappop(open_bwd)
-                current, walked_bwd, current_mode_bwd = current_state
+                current, walk_bucket_bwd, current_mode_bwd = current_state
                 if current_state in settled_bwd:
                     continue
                 settled_bwd.add(current_state)
@@ -545,41 +593,44 @@ class BidirectionalAStarRouter(BaseRouter):
                 state_expansions += 1
                 expanded_nodes.add(current)
 
+                real_walk_bwd = actual_walk_bwd.get(current_state, walk_bucket_bwd)
+
                 for fwd_state in settled_fwd_by_node.get(current, []):
-                    if self.walk_cap_enabled and walked_bwd + fwd_state[1] > self.max_total_walk_m:
+                    real_walk_fwd = actual_walk_fwd.get(fwd_state, fwd_state[1])
+                    if self.walk_cap_enabled and real_walk_bwd + real_walk_fwd > self.max_total_walk_m:
                         continue
                     total = g_bwd[current_state] + g_fwd[fwd_state]
                     _consider_meeting(fwd_state, current_state, total)
 
-                # Backward search traverses incoming edges, but for reconstruction we keep forward direction.
                 for predecessor, _, _key, data in self.graph.in_edges(current, keys=True, data=True):
                     edge_mode = str(data.get("mode", "Walk")).strip().capitalize()
                     if edge_mode.lower() == "walk":
                         edge_mode = "Walk"
                     walk_step = _walk_m(data)
-                    next_walk = walked_bwd + walk_step
-                    if self.walk_cap_enabled and next_walk > self.max_total_walk_m:
+                    next_real_walk = real_walk_bwd + walk_step
+                    if self.walk_cap_enabled and next_real_walk > self.max_total_walk_m:
                         continue
 
-                    pred_state = (predecessor, next_walk, edge_mode)
+                    pred_state = (predecessor, _bucket(next_real_walk), edge_mode)
                     is_transfer = (current_mode_bwd != edge_mode) or edge_mode == "Bus"
-                    
+
                     is_boarding = (current_mode_bwd != edge_mode) and edge_mode != "Walk"
                     wait_time = (MODE_FREQUENCIES.get(edge_mode.lower(), 0.0) / 2.0) if is_boarding else 0.0
-                    
+
                     tentative = g_bwd[current_state] + _edge_cost(
                         data, w_time, w_price, w_co2, is_transfer=is_transfer, wait_time=wait_time
                     )
                     if tentative < g_bwd[pred_state]:
                         g_bwd[pred_state] = tentative
+                        actual_walk_bwd[pred_state] = next_real_walk
                         next_bwd[pred_state] = current_state
-                        # edge in forward direction: predecessor -> current
                         edge_bwd[pred_state] = dict(data)
                         fscore = tentative + _h_bwd(predecessor)
                         heapq.heappush(open_bwd, (fscore, next(tie), pred_state))
 
                         for fwd_state in settled_fwd_by_node.get(predecessor, []):
-                            if self.walk_cap_enabled and next_walk + fwd_state[1] > self.max_total_walk_m:
+                            real_fwd = actual_walk_fwd.get(fwd_state, fwd_state[1])
+                            if self.walk_cap_enabled and next_real_walk + real_fwd > self.max_total_walk_m:
                                 continue
                             total = tentative + g_fwd[fwd_state]
                             _consider_meeting(fwd_state, pred_state, total)
@@ -587,7 +638,7 @@ class BidirectionalAStarRouter(BaseRouter):
         if meeting_state_fwd is None or meeting_state_bwd is None:
             return None
 
-        # Reconstruct full path from start -> meeting using prev_fwd states
+        # Reconstruct forward half: start -> meeting_state_fwd
         fwd_states = []
         cur = meeting_state_fwd
         while cur is not None:
@@ -595,30 +646,36 @@ class BidirectionalAStarRouter(BaseRouter):
             cur = prev_fwd.get(cur)
         fwd_states.reverse()
 
-        # Reconstruct meeting -> end using next_bwd starting at meeting_state_bwd
-        bwd_states = []
+        # Reconstruct backward half: meeting_state_bwd -> end
+        bwd_chain = []
         cur = meeting_state_bwd
         while cur is not None:
-            bwd_states.append(cur)
+            bwd_chain.append(cur)
             cur = next_bwd.get(cur)
-        # bwd_states includes meeting_state_bwd as first; we want nodes after meeting for concatenation
-        bwd_states = bwd_states[1:]
 
-        full_states = fwd_states + bwd_states
-        if not full_states or full_states[0][0] != start or full_states[-1][0] != end:
+        # Build the node list
+        fwd_nodes = [s[0] for s in fwd_states]
+        bwd_nodes = [s[0] for s in bwd_chain]
+        # bwd_chain[0] is the meeting node (same as fwd_states[-1]), so skip it
+        full_nodes = fwd_nodes + bwd_nodes[1:]
+        if not full_nodes or full_nodes[0] != start or full_nodes[-1] != end:
             return None
 
-        full_nodes = [s[0] for s in full_states]
+        # Build edges: forward half
         full_edges = []
-        for prev_state, next_state in zip(full_states, full_states[1:]):
-            if next_state in edge_fwd:
-                full_edges.append((prev_state[0], next_state[0], edge_fwd[next_state]))
-            else:
-                # In the backward half, edges are stored on the "from" state.
-                ed = edge_bwd.get(prev_state)
-                if ed is None:
-                    return None
-                full_edges.append((prev_state[0], next_state[0], ed))
+        for prev_s, next_s in zip(fwd_states, fwd_states[1:]):
+            ed = edge_fwd.get(next_s)
+            if ed is None:
+                return None
+            full_edges.append((prev_s[0], next_s[0], ed))
+
+        # Build edges: backward half (meeting -> end)
+        for prev_s, next_s in zip(bwd_chain, bwd_chain[1:]):
+            # edge_bwd[prev_s] stores the edge data for prev_s -> next_s
+            ed = edge_bwd.get(prev_s)
+            if ed is None:
+                return None
+            full_edges.append((prev_s[0], next_s[0], ed))
 
         return {
             "nodes": full_nodes,
