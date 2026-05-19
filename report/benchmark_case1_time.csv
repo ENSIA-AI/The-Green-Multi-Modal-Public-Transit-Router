@@ -1,0 +1,6 @@
+Algorithm,Avg Time (ms),Median Time (ms),Avg Nodes Expanded,Paths Found
+Dijkstra,14.15,8.90,191.9,1000/1000
+A*,12.86,6.64,111.5,1000/1000
+Bi-Dijkstra,14.38,7.62,208.4,1000/1000
+Bi-A*,19.28,8.41,111.3,1000/1000
+Bi-BFS,41.41,2.45,91.8,1000/1000
