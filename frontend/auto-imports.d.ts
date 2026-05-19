@@ -12,6 +12,7 @@ declare global {
   const ArrowRight: typeof import('lucide-react').ArrowRight
   const ArrowRightLeft: typeof import('lucide-react').ArrowRightLeft
   const Badge: typeof import('lucide-react').Badge
+  const BarChart2: typeof import('lucide-react').BarChart2
   const BarChart3: typeof import('lucide-react').BarChart3
   const Bus: typeof import('lucide-react').Bus
   const Calendar: typeof import('lucide-react').Calendar
@@ -19,17 +20,23 @@ declare global {
   const Check: typeof import('lucide-react').Check
   const CheckCircle: typeof import('lucide-react').CheckCircle
   const CheckIcon: typeof import('lucide-react').CheckIcon
+  const ChevronDown: typeof import('lucide-react').ChevronDown
   const ChevronDownIcon: typeof import('lucide-react').ChevronDownIcon
   const ChevronLeftIcon: typeof import('lucide-react').ChevronLeftIcon
   const ChevronRight: typeof import('lucide-react').ChevronRight
   const ChevronRightIcon: typeof import('lucide-react').ChevronRightIcon
+  const ChevronUp: typeof import('lucide-react').ChevronUp
   const ChevronUpIcon: typeof import('lucide-react').ChevronUpIcon
   const CircleCheckIcon: typeof import('lucide-react').CircleCheckIcon
   const CircleIcon: typeof import('lucide-react').CircleIcon
   const Clock: typeof import('lucide-react').Clock
   const Command: typeof import('lucide-react').Command
+  const Component: typeof import('lucide-react').Component
   const Database: typeof import('lucide-react').Database
   const DollarSign: typeof import('lucide-react').DollarSign
+  const Eye: typeof import('lucide-react').Eye
+  const EyeOff: typeof import('lucide-react').EyeOff
+  const File: typeof import('lucide-react').File
   const Filter: typeof import('lucide-react').Filter
   const Footprints: typeof import('lucide-react').Footprints
   const Form: typeof import('lucide-react').Form
@@ -39,12 +46,14 @@ declare global {
   const Image: typeof import('lucide-react').Image
   const Infinity: typeof import('lucide-react').Infinity
   const InfoIcon: typeof import('lucide-react').InfoIcon
+  const Layout: typeof import('lucide-react').Layout
   const Leaf: typeof import('lucide-react').Leaf
   const Link: typeof import('lucide-react').Link
   const List: typeof import('lucide-react').List
   const Loader2: typeof import('lucide-react').Loader2
   const Loader2Icon: typeof import('lucide-react').Loader2Icon
   const Map: typeof import('lucide-react').Map
+  const MapIcon: typeof import('lucide-react').MapIcon
   const MapPin: typeof import('lucide-react').MapPin
   const MinusIcon: typeof import('lucide-react').MinusIcon
   const Monitor: typeof import('lucide-react').Monitor
@@ -62,6 +71,7 @@ declare global {
   const Settings: typeof import('lucide-react').Settings
   const Sheet: typeof import('lucide-react').Sheet
   const Sidebar: typeof import('lucide-react').Sidebar
+  const Sliders: typeof import('lucide-react').Sliders
   const Split: typeof import('lucide-react').Split
   const Sun: typeof import('lucide-react').Sun
   const Suspense: typeof import('react').Suspense
@@ -70,8 +80,10 @@ declare global {
   const Train: typeof import('lucide-react').Train
   const TrendingDown: typeof import('lucide-react').TrendingDown
   const TriangleAlertIcon: typeof import('lucide-react').TriangleAlertIcon
+  const UploadCloud: typeof import('lucide-react').UploadCloud
   const User: typeof import('lucide-react').User
   const View: typeof import('lucide-react').View
+  const Weight: typeof import('lucide-react').Weight
   const Wind: typeof import('lucide-react').Wind
   const X: typeof import('lucide-react').X
   const XIcon: typeof import('lucide-react').XIcon

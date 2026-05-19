@@ -2,12 +2,14 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Clock, DollarSign, Leaf, ArrowLeft, Navigation, MapPin,
-  Bus, Train, Footprints, Car, CheckCircle, AlertTriangle, Sun, Moon
+  Bus, Train, Footprints, Car, CheckCircle, AlertTriangle, Sun, Moon, Database, BarChart2, X
 } from "lucide-react";
 import { useTheme } from "../hooks/use-theme";
 import AlgiersMap from "../components/AlgiersMap";
 import MetricCard from "../components/MetricCard";
-import { GraphNode, RouteResult, RouteStep, MODE_COLORS, normalizeMode, getDisplayMode } from "../lib/algiersGraph";
+import { GraphNode, RouteResult, RouteStep, MODE_COLORS, normalizeMode, getDisplayMode, mapBackendToFrontend } from "../lib/algiersGraph";
+import { fetchRoute, ApiRouteRequest } from "../api/api";
+import { toast } from "sonner";
 
 
 declare global {
@@ -59,9 +61,154 @@ export default function Results() {
   const state = location.state as LocationState | null;
 
   const [loading, setLoading] = useState(true);
+  const [recalculating, setRecalculating] = useState(false);
   const [activeStep, setActiveStep] = useState(-1);
-  const [showStatsModal, setShowStatsModal] = useState(false);
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const [currentResult, setCurrentResult] = useState<RouteResult | null>(state?.result || null);
+  const [currentPerformance, setCurrentPerformance] = useState<any>(state?.performanceData || null);
+  const [selectedAlgo, setSelectedAlgo] = useState(state?.algorithm || "astar");
+  const [selectedHeur, setSelectedHeur] = useState(state?.heuristic || "second");
+  const [appliedAlgo, setAppliedAlgo] = useState(state?.algorithm || "astar");
+  const [appliedHeur, setAppliedHeur] = useState(state?.heuristic || "second");
+
+  const [localTimeWeight, setLocalTimeWeight] = useState(state?.timeWeight ?? 33);
+  const [localCostWeight, setLocalCostWeight] = useState(state?.costWeight ?? 33);
+  const [localCo2Weight, setLocalCo2Weight] = useState(state?.co2Weight ?? 34);
+  const [appliedTimeWeight, setAppliedTimeWeight] = useState(state?.timeWeight ?? 33);
+  const [appliedCostWeight, setAppliedCostWeight] = useState(state?.costWeight ?? 33);
+  const [appliedCo2Weight, setAppliedCo2Weight] = useState(state?.co2Weight ?? 34);
+
+  const [comparing, setComparing] = useState(false);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+  const [compareResults, setCompareResults] = useState<{ algo: string, time: number | null, nodes: number | null, label: string }[]>([]);
+
+  const handleCompareAlgorithms = async () => {
+    if (!state?.startNode || !state?.endNode) return;
+    setComparing(true);
+    setShowCompareModal(true);
+    setCompareResults([]);
+
+    const algos = [
+      { id: "astar", label: "A* Search", heuristic: "second" },
+      { id: "dijkstra", label: "Dijkstra" },
+      { id: "bidirectional_astar", label: "Bi-A*", heuristic: "second" },
+      { id: "bidirectional_dijkstra", label: "Bi-Dijkstra" },
+      { id: "bidirectional_bfs", label: "Bi-BFS" },
+    ];
+
+    const results = [];
+
+    for (const algo of algos) {
+      const payload: ApiRouteRequest = {
+        start: state.startNode.id,
+        end: state.endNode.id,
+        weights: {
+          time: appliedTimeWeight / 100,
+          money: appliedCostWeight / 100,
+          co2: appliedCo2Weight / 100
+        },
+        algorithm: algo.id,
+        heuristic: algo.heuristic
+      };
+
+      try {
+        const startTime = performance.now();
+        const data = await fetchRoute(payload);
+        const endTime = performance.now();
+        const durationMs = Math.round(endTime - startTime);
+
+        if (data.success && data.route) {
+          results.push({
+            algo: algo.id,
+            label: algo.label,
+            time: data.performance?.execution_time_ms ?? durationMs,
+            nodes: data.performance?.expanded_nodes ?? null
+          });
+        } else {
+          results.push({ algo: algo.id, label: algo.label, time: null, nodes: null });
+        }
+      } catch (e) {
+        results.push({ algo: algo.id, label: algo.label, time: null, nodes: null });
+      }
+    }
+
+    setCompareResults(results);
+    setComparing(false);
+  };
+
+  const handleApplyChanges = async () => {
+    if (!state?.startNode || !state?.endNode) return;
+    setRecalculating(true);
+    
+    const payload: ApiRouteRequest = {
+      start: state.startNode.id,
+      end: state.endNode.id,
+      weights: {
+        time: localTimeWeight / 100,
+        money: localCostWeight / 100,
+        co2: localCo2Weight / 100
+      },
+      algorithm: selectedAlgo,
+      heuristic: selectedAlgo === "astar" ? selectedHeur : undefined
+    };
+
+    const startTime = performance.now();
+    try {
+      const data = await fetchRoute(payload);
+      const endTime = performance.now();
+      const durationMs = Math.round(endTime - startTime);
+      
+      if (data.success === false) {
+        toast.error(data.error || "No route found with this algorithm.");
+        return;
+      }
+      if (!data.route) {
+        toast.error("No route data returned.");
+        return;
+      }
+
+      const newResult = mapBackendToFrontend(data.route);
+      const newPerformance = data.performance ? {
+        ...data.performance,
+        isReal: true
+      } : {
+        algorithm: selectedAlgo,
+        execution_time_ms: durationMs,
+        expanded_nodes: null,
+        isReal: false
+      };
+
+      setCurrentResult(newResult);
+      setCurrentPerformance(newPerformance);
+      setAppliedAlgo(selectedAlgo);
+      setAppliedHeur(selectedHeur);
+      setAppliedTimeWeight(localTimeWeight);
+      setAppliedCostWeight(localCostWeight);
+      setAppliedCo2Weight(localCo2Weight);
+      
+      // Reset animation
+      setActiveStep(-1);
+      setTimeout(() => {
+        if (newResult.steps?.length) {
+          let i = 0;
+          const interval = setInterval(() => {
+            setActiveStep(i);
+            i++;
+            if (i >= newResult.steps.length) clearInterval(interval);
+          }, 350);
+        }
+      }, 100);
+      
+      toast.success("Route recalculated successfully");
+      
+    } catch (e) {
+      toast.error("Error recalculating route");
+      console.error(e);
+    } finally {
+      setRecalculating(false);
+    }
+  };
 
   useEffect(() => {
     console.log("Results page loaded, state:", state);
@@ -89,7 +236,7 @@ export default function Results() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (!state) {
+  if (!state || !currentResult) {
     return (
       <div
         data-cmp="Results"
@@ -124,7 +271,8 @@ export default function Results() {
     );
   }
 
-  const { startNode, endNode, result, nodes } = state;
+  const { startNode, endNode, nodes } = state;
+  const result = currentResult;
 
   return (
     <div
@@ -202,6 +350,31 @@ export default function Results() {
               {endNode.name}
             </span>
           </div>
+          {state.returnPath === "/admin" && (
+            <button
+              onClick={handleCompareAlgorithms}
+              disabled={comparing}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                background: "var(--neon)",
+                color: "white",
+                border: "none",
+                padding: "8px 14px",
+                borderRadius: "8px",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: comparing ? "not-allowed" : "pointer",
+                opacity: comparing ? 0.7 : 1,
+                boxShadow: "0 2px 8px rgba(0,212,200,0.2)",
+              }}
+            >
+              <BarChart2 size={14} />
+              <span className="hidden sm:inline">Compare Algorithms</span>
+              <span className="sm:hidden">Compare</span>
+            </button>
+          )}
           <button
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             style={{
@@ -282,31 +455,9 @@ export default function Results() {
             />
           </div>
           <div style={{ textAlign: "center" }}>
-            <p style={{ fontSize: "20px", fontWeight: 700, color: "var(--foreground)", margin: "0 0 8px 0" }}>
+            <p style={{ fontSize: "20px", fontWeight: 700, color: "var(--foreground)", margin: "0 0 16px 0" }}>
               AI is optimizing your route...
             </p>
-            <p style={{ fontSize: "13px", color: "var(--muted-foreground)", margin: 0 }}>
-              Running {state?.algorithm ? (state.algorithm === "astar" ? "A*" : state.algorithm.toUpperCase()) : "A*"} algorithm {state?.heuristic ? `with ${state.heuristic} heuristic` : "with weighted priorities"}
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center" }}>
-            {["Analyzing nodes", "Weighing paths", "Optimizing CO₂", "Finalizing route"].map((step, i) => (
-              <div
-                key={step}
-                style={{
-                  fontSize: "11px",
-                  padding: "5px 12px",
-                  borderRadius: "999px",
-                  background: "var(--surface-2)",
-                  border: "1px solid var(--border)",
-                  color: "var(--muted-foreground)",
-                  animation: `float-up 0.4s ease-out ${i * 0.15}s forwards`,
-                  opacity: 0,
-                }}
-              >
-                {step}
-              </div>
-            ))}
           </div>
         </div>
       )}
@@ -396,6 +547,161 @@ export default function Results() {
                 </p>
               </div>
             </div>
+
+            {/* Weights Settings (Admin only) */}
+            {state.returnPath === "/admin" && (
+              <div>
+                <h3 className="text-[10px] font-bold text-[var(--muted-foreground)] tracking-wider uppercase mb-3">
+                  Weight Settings
+                </h3>
+                <div className="flex flex-col gap-2 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    {[
+                      { icon: <Clock size={12} />, label: "Time", value: localTimeWeight, key: "time" as const },
+                      { icon: <DollarSign size={12} />, label: "Cost", value: localCostWeight, key: "cost" as const },
+                      { icon: <Leaf size={12} />, label: "CO₂", value: localCo2Weight, key: "co2" as const },
+                    ].map((s) => (
+                      <div key={s.key} style={{ flex: 1, minWidth: "80px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "4px", marginBottom: "6px" }}>
+                          <span style={{ color: "var(--neon)" }}>{s.icon}</span>
+                          <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--foreground)" }}>{s.label}</span>
+                          <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--neon)", marginLeft: "auto" }}>{Math.round(s.value)}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={s.value}
+                          onChange={(e) => {
+                            const newVal = Number(e.target.value);
+                            const others = [localTimeWeight, localCostWeight, localCo2Weight];
+                            const idx = s.key === "time" ? 0 : s.key === "cost" ? 1 : 2;
+                            const remaining = 100 - newVal;
+                            const otherIdxs = [0, 1, 2].filter(i => i !== idx);
+                            const otherTotal = others[otherIdxs[0]] + others[otherIdxs[1]];
+                            const ratio0 = otherTotal > 0 ? others[otherIdxs[0]] / otherTotal : 0.5;
+                            const ratio1 = otherTotal > 0 ? others[otherIdxs[1]] / otherTotal : 0.5;
+                            const newVals = [localTimeWeight, localCostWeight, localCo2Weight];
+                            newVals[idx] = newVal;
+                            newVals[otherIdxs[0]] = remaining * ratio0;
+                            newVals[otherIdxs[1]] = remaining * ratio1;
+                            setLocalTimeWeight(newVals[0]);
+                            setLocalCostWeight(newVals[1]);
+                            setLocalCo2Weight(newVals[2]);
+                          }}
+                          style={{
+                            width: "100%",
+                            height: "4px",
+                            appearance: "none",
+                            background: `linear-gradient(to right, var(--neon) ${s.value}%, var(--border) ${s.value}%)`,
+                            borderRadius: "2px",
+                            outline: "none",
+                            cursor: "pointer",
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    onClick={handleApplyChanges}
+                    disabled={recalculating || (
+                      selectedAlgo === appliedAlgo &&
+                      (selectedAlgo !== "astar" || selectedHeur === appliedHeur) &&
+                      localTimeWeight === appliedTimeWeight &&
+                      localCostWeight === appliedCostWeight &&
+                      localCo2Weight === appliedCo2Weight
+                    )}
+                    className="mt-2 w-full py-2 rounded-lg text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+                    style={{ background: "var(--neon)" }}
+                  >
+                    {recalculating ? "Applying changes..." : "Apply Changes"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Algorithm Selector (Admin only) */}
+            {state.returnPath === "/admin" && (
+              <div>
+                <h3 className="text-[10px] font-bold text-[var(--muted-foreground)] tracking-wider uppercase mb-3">
+                  Algorithm Settings
+                </h3>
+                <div className="flex flex-col gap-2 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+                  <div className="flex items-center gap-2">
+                    <Database size={14} className="text-[var(--neon)]" />
+                    <select 
+                      value={selectedAlgo} 
+                      onChange={(e) => setSelectedAlgo(e.target.value)}
+                      disabled={recalculating}
+                      className="flex-1 bg-[var(--background)] border border-[var(--border)] rounded-md px-2 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none"
+                    >
+                      <option value="astar">A* Search</option>
+                      <option value="dijkstra">Dijkstra</option>
+                      <option value="bidirectional_astar">Bi-A*</option>
+                      <option value="bidirectional_dijkstra">Bi-Dijkstra</option>
+                      <option value="bidirectional_bfs">Bi-BFS</option>
+                    </select>
+                    {selectedAlgo === "astar" && (
+                      <select 
+                        value={selectedHeur} 
+                        onChange={(e) => setSelectedHeur(e.target.value)}
+                        disabled={recalculating}
+                        className="bg-[var(--background)] border border-[var(--border)] rounded-md px-2 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none"
+                      >
+                        <option value="first">Max Haversine</option>
+                        <option value="second">ALT</option>
+                      </select>
+                    )}
+                  </div>
+                  <button
+                    onClick={handleApplyChanges}
+                    disabled={recalculating || (
+                      selectedAlgo === appliedAlgo &&
+                      (selectedAlgo !== "astar" || selectedHeur === appliedHeur) &&
+                      localTimeWeight === appliedTimeWeight &&
+                      localCostWeight === appliedCostWeight &&
+                      localCo2Weight === appliedCo2Weight
+                    )}
+                    className="mt-1 w-full py-2 rounded-lg text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+                    style={{ background: "var(--neon)" }}
+                  >
+                    {recalculating ? "Applying changes..." : "Apply Algorithm"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Algorithm Performance (Admin only) */}
+            {state.returnPath === "/admin" && currentPerformance && (
+              <div>
+                <h3 className="text-[10px] font-bold text-[var(--muted-foreground)] tracking-wider uppercase mb-3">
+                  Algorithm Performance
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 flex flex-col">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Algorithm</div>
+                    <div className="mt-0.5 text-[12px] font-bold text-[var(--neon)]">
+                      {currentPerformance.algorithm === "astar" ? "A* Search" :
+                       currentPerformance.algorithm === "dijkstra" ? "Dijkstra" :
+                       currentPerformance.algorithm ? currentPerformance.algorithm.replace(/_/g, " ").replace(/\b\w/g, (l: any) => l.toUpperCase()) : "Not available"}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 flex flex-col">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Time Spent</div>
+                    <div className="mt-0.5 text-[12px] font-bold text-[var(--foreground)]">
+                      {currentPerformance.execution_time_ms != null ? `${currentPerformance.execution_time_ms.toFixed(2)} ms` : "Not available"}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 flex flex-col">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Nodes Expanded</div>
+                    <div className="mt-0.5 text-[12px] font-bold text-[var(--foreground)]">
+                      {currentPerformance.expanded_nodes ?? "Not available"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Step-by-step */}
             <div>
@@ -507,35 +813,6 @@ export default function Results() {
               </div>
             </div>
 
-            {/* Algorithm Performance Button (Admin only) */}
-            {state.returnPath === "/admin" && state.performanceData && (
-              <button
-                onClick={() => setShowStatsModal(true)}
-                style={{
-                  width: "100%",
-                  padding: "10px",
-                  borderRadius: "0.875rem",
-                  background: "rgba(168, 85, 247, 0.1)",
-                  border: "1px solid rgba(168, 85, 247, 0.3)",
-                  cursor: "pointer",
-                  color: "#a855f7",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  transition: "all 0.2s ease",
-                  marginTop: "8px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px"
-                }}
-                onMouseOver={(e) => e.currentTarget.style.background = "rgba(168, 85, 247, 0.2)"}
-                onMouseOut={(e) => e.currentTarget.style.background = "rgba(168, 85, 247, 0.1)"}
-              >
-                <Database size={14} />
-                View Algorithm Performance
-              </button>
-            )}
-
             {/* Back button */}
             <button
               onClick={() => navigate(state.returnPath || "/user", {
@@ -605,6 +882,93 @@ export default function Results() {
         </div>
       )}
 
+      {showCompareModal && (
+        <div style={{
+          position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
+          zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px"
+        }}>
+          <div style={{
+            background: "var(--card)", borderRadius: "16px", padding: "24px",
+            width: "100%", maxWidth: "800px", maxHeight: "90vh", overflowY: "auto",
+            boxShadow: "0 10px 40px rgba(0,0,0,0.2)", border: "1px solid var(--border)"
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+              <h2 style={{ fontSize: "20px", fontWeight: "bold", margin: 0, color: "var(--foreground)" }}>Algorithm Comparison</h2>
+              <button onClick={() => setShowCompareModal(false)} style={{
+                background: "transparent", border: "none", color: "var(--muted-foreground)", cursor: "pointer"
+              }}>
+                <X size={24} />
+              </button>
+            </div>
+
+            {comparing ? (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "40px" }}>
+                <div style={{
+                  width: "40px", height: "40px", border: "3px solid var(--border)", borderTopColor: "var(--neon)",
+                  borderRadius: "50%", animation: "spin-ring 0.8s linear infinite"
+                }} />
+                <p style={{ marginTop: "16px", color: "var(--foreground)", fontWeight: 600 }}>Comparing algorithms...</p>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
+                {/* Chart 1: Nodes Expanded */}
+                <div>
+                  <h3 style={{ fontSize: "14px", fontWeight: 600, color: "var(--foreground)", marginBottom: "16px", display: "flex", justifyContent: "space-between" }}>
+                    <span>Nodes Expanded by Algorithm</span>
+                  </h3>
+                  <div style={{ display: "flex", alignItems: "flex-end", height: "200px", gap: "8px", paddingBottom: "30px", borderBottom: "1px solid var(--border)", position: "relative" }}>
+                    {compareResults.map((r, idx) => {
+                      const maxNodes = Math.max(...compareResults.map(x => x.nodes || 0));
+                      const heightPct = r.nodes ? (r.nodes / (maxNodes || 1)) * 100 : 0;
+                      const colors = ["#10b981", "#3b82f6", "#f59e0b", "#8b5cf6", "#ec4899"];
+                      return (
+                        <div key={`n-${r.algo}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", height: "100%" }}>
+                          <div style={{ flex: 1, display: "flex", alignItems: "flex-end", width: "100%", justifyContent: "center" }}>
+                            <div style={{
+                              width: "100%", maxWidth: "60px", height: `${heightPct}%`, backgroundColor: colors[idx % colors.length],
+                              borderRadius: "4px 4px 0 0", minHeight: r.nodes ? "4px" : "0", transition: "height 0.5s ease"
+                            }} />
+                          </div>
+                          <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--foreground)" }}>{r.nodes ?? "N/A"}</span>
+                          <span style={{ fontSize: "10px", color: "var(--muted-foreground)", textAlign: "center", width: "100%", whiteSpace: "normal" }}>{r.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Chart 2: Time Spent */}
+                <div>
+                  <h3 style={{ fontSize: "14px", fontWeight: 600, color: "var(--foreground)", marginBottom: "16px", display: "flex", justifyContent: "space-between" }}>
+                    <span>Time Spent by Algorithm (ms)</span>
+                  </h3>
+                  <div style={{ display: "flex", alignItems: "flex-end", height: "200px", gap: "8px", paddingBottom: "30px", borderBottom: "1px solid var(--border)", position: "relative" }}>
+                    {compareResults.map((r, idx) => {
+                      const maxTime = Math.max(...compareResults.map(x => x.time || 0));
+                      const heightPct = r.time ? (r.time / (maxTime || 1)) * 100 : 0;
+                      const colors = ["#10b981", "#3b82f6", "#f59e0b", "#8b5cf6", "#ec4899"];
+                      return (
+                        <div key={`t-${r.algo}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", height: "100%" }}>
+                          <div style={{ flex: 1, display: "flex", alignItems: "flex-end", width: "100%", justifyContent: "center" }}>
+                            <div style={{
+                              width: "100%", maxWidth: "60px", height: `${heightPct}%`, backgroundColor: colors[idx % colors.length],
+                              borderRadius: "4px 4px 0 0", minHeight: r.time ? "4px" : "0", transition: "height 0.5s ease"
+                            }} />
+                          </div>
+                          <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--foreground)" }}>{r.time ? r.time.toFixed(2) : "N/A"}</span>
+                          <span style={{ fontSize: "10px", color: "var(--muted-foreground)", textAlign: "center", width: "100%", whiteSpace: "normal" }}>{r.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Mobile styles - updated for 770px stability */}
       <style>{`
         @media (max-width: 770px) {
@@ -631,100 +995,7 @@ export default function Results() {
         }
       `}</style>
 
-      {/* Algorithm Performance Modal */}
-      {showStatsModal && state.performanceData && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            zIndex: 10000,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-            background: "rgba(0, 0, 0, 0.7)",
-            backdropFilter: "blur(10px)",
-            animation: "fade-in 0.2s ease-out"
-          }}
-          onClick={() => setShowStatsModal(false)}
-        >
-          <div
-            style={{
-              width: "100%",
-              maxWidth: "400px",
-              background: "var(--card)",
-              borderRadius: "1.5rem",
-              border: "1px solid var(--border)",
-              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.5)",
-              overflow: "hidden",
-              animation: "scale-up 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)"
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{ padding: "20px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "8px", height: "8px", borderRadius: "50%", background: "var(--neon)" }} />
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "var(--foreground)" }}>Algorithm Performance</h3>
-              </div>
-              <button
-                onClick={() => setShowStatsModal(false)}
-                style={{ background: "transparent", border: "none", color: "var(--muted-foreground)", cursor: "pointer", padding: "4px" }}
-              >
-                <ArrowLeft size={18} />
-              </button>
-            </div>
 
-            <div style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
-              <div style={{ background: "var(--surface-2)", padding: "12px 16px", borderRadius: "12px", border: "1px solid var(--border)" }}>
-                <div style={{ fontSize: "10px", color: "var(--muted-foreground)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "4px" }}>Selected Algorithm</div>
-                <div style={{ fontSize: "15px", fontWeight: 700, color: "var(--neon)" }}>
-                  {state.performanceData.algorithm === "astar" ? "A* Search" : 
-                   state.performanceData.algorithm === "dijkstra" ? "Dijkstra" : 
-                   state.performanceData.algorithm.replace(/_/g, " ").replace(/\b\w/g, (l: any) => l.toUpperCase())}
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
-                <div style={{ background: "var(--surface-2)", padding: "12px 16px", borderRadius: "12px", border: "1px solid var(--border)" }}>
-                  <div style={{ fontSize: "10px", color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: "4px" }}>Time Spent</div>
-                  <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--foreground)" }}>
-                    {state.performanceData.execution_time_ms ? `${state.performanceData.execution_time_ms.toFixed(2)} ms` : "Not available"}
-                  </div>
-                </div>
-                
-                <div style={{ background: "var(--surface-2)", padding: "12px 16px", borderRadius: "12px", border: "1px solid var(--border)" }}>
-                  <div style={{ fontSize: "10px", color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: "4px" }}>Nodes Expanded</div>
-                  <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--foreground)" }}>
-                    {state.performanceData.expanded_nodes ?? "Not available"}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ padding: "16px 20px", background: "var(--surface-2)", borderTop: "1px solid var(--border)", display: "flex", justifyContent: "flex-end" }}>
-              <button
-                onClick={() => setShowStatsModal(false)}
-                style={{
-                  padding: "8px 20px",
-                  borderRadius: "8px",
-                  background: "var(--neon)",
-                  border: "none",
-                  color: "var(--background)",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  boxShadow: "0 4px 12px rgba(20, 184, 166, 0.3)"
-                }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -65,6 +65,7 @@ import { ThemeProvider } from "./components/theme-provider";
 import Landing from "./pages/Landing";
 import UserPage from "./pages/UserPage";
 import AdminPage from "./pages/AdminPage";
+import VisualizePage from "./pages/VisualizePage";
 
 const App = () => (
   <BrowserRouter>
@@ -74,6 +75,7 @@ const App = () => (
           <Route path="/" element={<Landing />} />
           <Route path="/user" element={<UserPage />} />
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/visualize" element={<VisualizePage />} />
           <Route path="/main" element={<Home />} />
           <Route path="/results" element={<Results />} />
           <Route path="*" element={<NotFound />} />
