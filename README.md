@@ -351,7 +351,7 @@ This compares `nodes_expanded` and execution time between haversine-only and ALT
 | Rouibah Akram | 12 | Dijkstra, unit tests, route serialization |
 | Mohammed Imrane Zalegh | 2 | Data collection (OSM), graph loader/builder |
 | Lyes Benyahia | 2 | Frontend map, Leaflet integration, animations |
-| Zakaria Saadoun | 2 | Flask API, frontend controls, integration testing |
+| Zakaria Saadouni | 2 | Flask API, frontend controls, integration testing |
 
 ---
 
